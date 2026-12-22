@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>دراسة — مساحة المذاكرة المشتركة</title>
+
+  <!-- Google Fonts: IBM Plex Sans Arabic for UI & Amiri for Quran, Adhkar, and Duas -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Arabic"', 'sans-serif'],
+            serif: ['"Amiri"', 'serif'],
+          },
+          colors: {
+            // Light Mode Palette
+            alabaster: '#F6F4EF',
+            warmBorder: '#E6E2D8',
+            charcoal: '#1A2421',
+            emeraldPrimary: '#1E6B58',
+            antiqueGold: '#C89A3D',
+            // Dark Mode Palette
+            slateDark: '#111615',
+            surfaceDark: '#1A211F',
+            borderDark: '#283330',
+            emeraldLight: '#3AA88D',
+            goldLight: '#E0B45A',
+            offWhite: '#ECEFEB',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-main: #F6F4EF;
+      --bg-card: #FFFFFF;
+      --border-subtle: #E6E2D8;
+      --text-primary: #1A2421;
+      --accent-emerald: #1E6B58;
+      --accent-gold: #C89A3D;
+    }
+
+    html.dark {
+      --bg-main: #111615;
+      --bg-card: #1A211F;
+      --border-subtle: #283330;
+      --text-primary: #ECEFEB;
+      --accent-emerald: #3AA88D;
+      --accent-gold: #E0B45A;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      font-family: 'IBM Plex Sans Arabic', sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .font-amiri {
+      font-family: 'Amiri', serif;
+    }
+
+    /* Subtle Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(130, 145, 140, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(130, 145, 140, 0.55); }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 16px) scale(0.96); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .toast-enter {
+      animation: toastIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emeraldPrimary/20 dark:selection:bg-emeraldLight/30">
+
+  <!-- Confetti Canvas Overlay -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- ==================== 1. PRIVATE LOGIN SCREEN ==================== -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl shadow-sm p-7 sm:p-9 animate-fade-up">
+      <!-- Brand Header -->
+      <div class="flex flex-col items-center text-center mb-8">
+        <div class="w-16 h-16 rounded-2xl bg-emeraldPrimary/10 dark:bg-emeraldLight/15 border border-emeraldPrimary/20 dark:border-emeraldLight/30 flex items-center justify-center mb-4">
+          <svg class="w-8 h-8 text-emeraldPrimary dark:text-emeraldLight" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+            <path d="M8 7h8" />
+            <path d="M8 11h6" />
+          </svg>
+        </div>
+        <h1 class="text-3xl font-bold tracking-tight text-charcoal dark:text-offWhite">دراسة</h1>
+        <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-1.5">مساحة المذاكرة الهادئة والإنجاز المشترك</p>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label for="login-username" class="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1.5">اسم المستخدم</label>
+          <input id="login-username" type="text" required autocomplete="username" placeholder="أدخل اسم المستخدم"
+            class="w-full px-4 py-3 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark text-charcoal dark:text-offWhite text-sm focus:outline-none focus:ring-2 focus:ring-emeraldPrimary/40 dark:focus:ring-emeraldLight/40 transition" />
+        </div>
+
+        <div>
+          <label for="login-password" class="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1.5">كلمة المرور</label>
+          <div class="relative">
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••"
+              class="w-full px-4 py-3 pl-11 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark text-charcoal dark:text-offWhite text-sm focus:outline-none focus:ring-2 focus:ring-emeraldPrimary/40 dark:focus:ring-emeraldLight/40 transition" />
+            <button type="button" id="toggle-password-vis" title="إظهار / إخفاء كلمة المرور"
+              class="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-charcoal dark:hover:text-offWhite text-sm p-1 transition">
+              👁️
+            </button>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2.5 cursor-pointer select-none pt-1">
+          <input id="remember-me" type="checkbox" checked
+            class="w-4 h-4 rounded accent-emeraldPrimary dark:accent-emeraldLight cursor-pointer" />
+          <span class="text-xs text-neutral-600 dark:text-neutral-400">تذكرني على هذا الجهاز</span>
+        </label>
+
+        <div id="login-error" class="hidden text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-xl px-3.5 py-2.5">
+          اسم المستخدم أو كلمة المرور غير صحيحة.
+        </div>
+
+        <button type="submit"
+          class="w-full py-3 rounded-xl bg-emeraldPrimary hover:bg-[#175747] dark:bg-emeraldLight dark:hover:bg-[#30947b] text-white dark:text-slateDark font-semibold text-sm shadow-sm transition active:scale-[0.99]">
+          تسجيل الدخول
+        </button>
+      </form>
+
+      <!-- Footer: Theme Toggle & Sync Hint -->
+      <div class="mt-6 pt-5 border-t border-warmBorder dark:border-borderDark flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
+        <span id="login-sync-status" class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span>جارٍ الاتصال...</span>
+        </span>
+        <button type="button" id="login-theme-toggle" class="hover:text-charcoal dark:hover:text-offWhite transition px-2 py-1 rounded-lg">
+          <span class="hidden dark:inline">☀️ نهاري</span>
+          <span class="inline dark:hidden">🌙 ليلي</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. MAIN APP SHELL (SIDEBAR + CONTENT) ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="mobile-sidebar-backdrop" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"></div>
+
+    <!-- FIXED RIGHT-SIDE RTL NAVIGATION SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 right-0 z-50 h-screen w-72 bg-white dark:bg-surfaceDark border-l border-warmBorder dark:border-borderDark flex flex-col justify-between transition-transform duration-300 translate-x-full lg:translate-x-0 shrink-0">
+      <!-- Top Brand & Navigation -->
+      <div class="p-5 overflow-y-auto">
+        <div class="flex items-center justify-between mb-7">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emeraldPrimary/10 dark:bg-emeraldLight/15 border border-emeraldPrimary/20 dark:border-emeraldLight/30 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 text-emeraldPrimary dark:text-emeraldLight" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+                <path d="M8 7h8" />
+                <path d="M8 11h6" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-xl font-bold tracking-tight leading-none">دراسة</h1>
+              <p class="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">رفيق المذاكرة المشترك</p>
+            </div>
+          </div>
+          <button id="close-mobile-sidebar" class="lg:hidden p-1.5 rounded-lg text-neutral-400 hover:text-charcoal dark:hover:text-offWhite">✕</button>
+        </div>
+
+        <!-- Navigation Links (5 Clean Sections) -->
+        <nav class="space-y-1.5" id="sidebar-nav">
+          <button type="button" data-section="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span class="text-base">📋</span>
+            <span>لوحة الدراسة</span>
+          </button>
+          <button type="button" data-section="calendar" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span class="text-base">📅</span>
+            <span>رزمانة الإنجاز</span>
+          </button>
+          <button type="button" data-section="quran" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span class="text-base">📖</span>
+            <span>ورد القرآن اليومي</span>
+          </button>
+          <button type="button" data-section="adhkar" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span class="text-base">🤲</span>
+            <span>الأذكار اليومية</span>
+          </button>
+          <button type="button" data-section="settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+            <span class="text-base">⚙️</span>
+            <span>الإعدادات والحساب</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Current User Profile, Live Status Selector & Streak -->
+      <div class="p-4 border-t border-warmBorder dark:border-borderDark bg-alabaster/50 dark:bg-slateDark/40 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="sidebar-avatar" class="w-9 h-9 rounded-xl bg-emeraldPrimary dark:bg-emeraldLight text-white dark:text-slateDark font-bold text-sm flex items-center justify-center shrink-0">
+              أ
+            </div>
+            <div class="min-w-0">
+              <p id="sidebar-user-name" class="text-sm font-bold truncate">أحمد</p>
+              <p id="sidebar-user-role" class="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">حساب الأدمن</p>
+            </div>
+          </div>
+          <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-antiqueGold/15 dark:bg-goldLight/15 text-antiqueGold dark:text-goldLight text-xs font-bold shrink-0" title="أيام الاستمرارية المتتالية">
+            <span>🔥</span>
+            <span id="sidebar-streak">0</span>
+          </div>
+        </div>
+
+        <!-- Live Session Status Selector -->
+        <div>
+          <label for="my-status-select" class="block text-[11px] text-neutral-500 dark:text-neutral-400 mb-1">حالة جلستك الآن</label>
+          <div class="relative">
+            <select id="my-status-select"
+              class="w-full appearance-none cursor-pointer text-xs font-medium bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-xl pr-3 pl-7 py-2 focus:outline-none focus:ring-2 focus:ring-emeraldPrimary/40 transition">
+              <option value="studying">🟢 يدرس الآن</option>
+              <option value="break">🟡 في استراحة</option>
+              <option value="offline">⚪ غير متصل</option>
+            </select>
+            <svg class="w-3.5 h-3.5 text-neutral-400 pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Sleek Top Header Bar -->
+      <header class="sticky top-0 z-30 bg-white/85 dark:bg-surfaceDark/85 backdrop-blur-md border-b border-warmBorder dark:border-borderDark">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <!-- Right: Mobile Menu + Arabic Date -->
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="open-mobile-sidebar" class="lg:hidden p-2 rounded-xl border border-warmBorder dark:border-borderDark bg-alabaster dark:bg-slateDark text-sm">
+              ☰
+            </button>
+            <div class="min-w-0">
+              <p id="header-arabic-date" class="text-xs sm:text-sm font-semibold text-charcoal dark:text-offWhite truncate"></p>
+              <div id="sync-badge" class="inline-flex items-center gap-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                <span>وضع تجريبي محلي</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Center: Combined Daily Team Progress Bar -->
+          <div class="hidden md:flex items-center gap-3 bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark rounded-2xl px-4 py-2">
+            <span class="text-xs text-neutral-500 dark:text-neutral-400">إنجاز الفريق اليوم</span>
+            <div class="w-32 h-2 bg-warmBorder dark:bg-borderDark rounded-full overflow-hidden">
+              <div id="team-progress-bar" class="h-full bg-gradient-to-l from-emeraldPrimary to-antiqueGold dark:from-emeraldLight dark:to-goldLight rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <span id="team-progress-text" class="text-xs font-bold text-emeraldPrimary dark:text-emeraldLight">0%</span>
+          </div>
+
+          <!-- Left: Theme Toggle & Logout -->
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="theme-toggle-btn" title="تبديل الوضع النهاري والليلي"
+              class="p-2 rounded-xl border border-warmBorder dark:border-borderDark bg-alabaster dark:bg-slateDark hover:border-emeraldPrimary/50 dark:hover:border-emeraldLight/50 transition text-sm">
+              <span class="hidden dark:inline">☀️</span>
+              <span class="inline dark:hidden">🌙</span>
+            </button>
+            <button id="logout-btn"
+              class="px-3.5 py-2 rounded-xl border border-warmBorder dark:border-borderDark bg-alabaster dark:bg-slateDark hover:border-rose-400/60 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium transition">
+              خروج
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- SECTIONS CONTAINER -->
+      <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ==================== SECTION 1: لوحة الدراسة ==================== -->
+        <section id="section-dashboard" class="space-y-6 animate-fade-up">
+          <!-- Top Strip: 3 Neat Cards -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- Card 1: Shared Daily Note -->
+            <div class="bg-[#FCF9F0] dark:bg-[#1E221D] border border-antiqueGold/30 dark:border-goldLight/25 rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-xs font-semibold text-antiqueGold dark:text-goldLight flex items-center gap-1.5">
+                    <span>✨</span>
+                    <span>ملاحظة اليوم المشتركة</span>
+                  </span>
+                  <button id="edit-note-btn" type="button" class="text-[11px] px-2.5 py-1 rounded-lg bg-white/80 dark:bg-surfaceDark border border-warmBorder dark:border-borderDark hover:border-antiqueGold transition">
+                    تعديل
+                  </button>
+                </div>
+                <p id="shared-note-text" class="text-sm font-medium text-charcoal dark:text-offWhite leading-relaxed"></p>
+              </div>
+              <p id="shared-note-meta" class="text-[11px] text-neutral-500 dark:text-neutral-400"></p>
+            </div>
+
+            <!-- Card 2: Colleague Live Status Card -->
+            <div class="bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span id="partner-card-dot" class="w-2.5 h-2.5 rounded-full bg-neutral-400"></span>
+                  <h3 class="text-sm font-bold">حالة <span id="partner-card-name">زميلي</span> الآن</h3>
+                </div>
+                <span id="partner-card-status" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark">
+                  غير متصل
+                </span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-neutral-500 dark:text-neutral-400">إنجازه اليوم: <strong id="partner-card-pct" class="text-antiqueGold dark:text-goldLight">0%</strong></span>
+                <span class="inline-flex items-center gap-1 font-semibold text-antiqueGold dark:text-goldLight">🔥 <span id="partner-card-streak">0</span> يوم</span>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap text-[11px]">
+                <span id="partner-mini-quran" class="px-2 py-0.5 rounded-lg bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark">📖 القرآن: —</span>
+                <span id="partner-mini-morning" class="px-2 py-0.5 rounded-lg bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark">☀️ الصباح: —</span>
+                <span id="partner-mini-evening" class="px-2 py-0.5 rounded-lg bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark">🌙 المساء: —</span>
+              </div>
+            </div>
+
+            <!-- Card 3: Worship Summary (Direct Navigation) -->
+            <div class="bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+              <h3 class="text-sm font-bold flex items-center gap-1.5">
+                <span>🌿</span>
+                <span>ملخص العبادات اليومية</span>
+              </h3>
+              <div class="space-y-2">
+                <button type="button" data-goto="quran" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-alabaster dark:bg-slateDark hover:border-emeraldPrimary/40 border border-warmBorder dark:border-borderDark text-xs transition">
+                  <span class="font-medium">📖 ورد القرآن اليومي</span>
+                  <span id="summary-quran-pill" class="font-semibold text-neutral-400">قيد الانتظار</span>
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" data-goto="adhkar" data-adhkar-tab="morning" class="flex items-center justify-between px-3 py-2 rounded-xl bg-alabaster dark:bg-slateDark hover:border-emeraldPrimary/40 border border-warmBorder dark:border-borderDark text-xs transition">
+                    <span>☀️ الصباح</span>
+                    <span id="summary-morning-pill" class="font-semibold text-neutral-400">—</span>
+                  </button>
+                  <button type="button" data-goto="adhkar" data-adhkar-tab="evening" class="flex items-center justify-between px-3 py-2 rounded-xl bg-alabaster dark:bg-slateDark hover:border-emeraldPrimary/40 border border-warmBorder dark:border-borderDark text-xs transition">
+                    <span>🌙 المساء</span>
+                    <span id="summary-evening-pill" class="font-semibold text-neutral-400">—</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Side-by-Side Task Columns -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Column 1: My Daily Tasks -->
+            <div class="bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-5 sm:p-6 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emeraldPrimary dark:bg-emeraldLight"></span>
+                  <h2 class="text-lg font-bold">مهامي اليومية</h2>
+                </div>
+                <button id="new-day-btn" type="button"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark hover:border-emeraldPrimary dark:hover:border-emeraldLight text-xs font-medium transition">
+                  <span>🌅</span>
+                  <span>يوم جديد</span>
+                </button>
+              </div>
+
+              <!-- My Progress -->
+              <div class="mb-4">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                  <span id="my-tasks-count" class="text-neutral-500 dark:text-neutral-400">0 / 0 مهام منجزة</span>
+                  <span id="my-tasks-pct" class="font-bold text-emeraldPrimary dark:text-emeraldLight">0%</span>
+                </div>
+                <div class="w-full h-2 bg-alabaster dark:bg-slateDark rounded-full overflow-hidden border border-warmBorder/60 dark:border-borderDark/60">
+                  <div id="my-tasks-bar" class="h-full bg-emeraldPrimary dark:bg-emeraldLight rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Add Task Form -->
+              <form id="add-task-form" class="flex gap-2 mb-4">
+                <input id="new-task-input" type="text" placeholder="أضف مهمة دراسية جديدة واضغط Enter..." autocomplete="off"
+                  class="flex-1 px-4 py-2.5 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark text-sm focus:outline-none focus:ring-2 focus:ring-emeraldPrimary/40 dark:focus:ring-emeraldLight/40 transition" />
+                <button type="submit"
+                  class="px-4 py-2.5 rounded-xl bg-emeraldPrimary hover:bg-[#175747] dark:bg-emeraldLight dark:hover:bg-[#30947b] text-white dark:text-slateDark text-sm font-semibold transition shrink-0">
+                  إضافة
+                </button>
+              </form>
+
+              <!-- My Tasks List -->
+              <div id="my-tasks-list" class="space-y-2.5 flex-1 max-h-[420px] overflow-y-auto pl-1"></div>
+            </div>
+
+            <!-- Column 2: Colleague's Tasks (Read-Only) -->
+            <div class="bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-5 sm:p-6 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-antiqueGold dark:bg-goldLight"></span>
+                  <h2 class="text-lg font-bold">مهام <span id="partner-col-name">زميلي</span></h2>
+                </div>
+                <span class="text-[11px] text-neutral-400">عرض مباشر فقط</span>
+              </div>
+
+              <!-- Partner Progress -->
+              <div class="mb-4">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                  <span id="partner-tasks-count" class="text-neutral-500 dark:text-neutral-400">0 / 0 مهام منجزة</span>
+                  <span id="partner-tasks-pct" class="font-bold text-antiqueGold dark:text-goldLight">0%</span>
+                </div>
+                <div class="w-full h-2 bg-alabaster dark:bg-slateDark rounded-full overflow-hidden border border-warmBorder/60 dark:border-borderDark/60">
+                  <div id="partner-tasks-bar" class="h-full bg-antiqueGold dark:bg-goldLight rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Partner Tasks List -->
+              <div id="partner-tasks-list" class="space-y-2.5 flex-1 max-h-[470px] overflow-y-auto pl-1"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 2: رزمانة الإنجاز ==================== -->
+        <section id="section-calendar" class="hidden space-y-6 animate-fade-up">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Monthly Calendar Card (7 cols) -->
+            <div class="lg:col-span-7 bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-5 sm:p-6">
+              <div class="flex items-center justify-between gap-3 mb-5">
+                <div>
+                  <h2 class="text-lg font-bold flex items-center gap-2">
+                    <span>📅</span>
+                    <span>رزمانة الإنجاز الشهرية</span>
+                  </h2>
+                  <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">يُحفظ إنجاز كل يوم تلقائياً عند دخول اليوم التالي</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="cal-prev-month" type="button" class="w-8 h-8 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark hover:border-emeraldPrimary transition flex items-center justify-center text-xs">◀</button>
+                  <span id="cal-month-label" class="text-sm font-bold min-w-[115px] text-center"></span>
+                  <button id="cal-next-month" type="button" class="w-8 h-8 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark hover:border-emeraldPrimary transition flex items-center justify-center text-xs">▶</button>
+                </div>
+              </div>
+
+              <!-- Weekday Headers -->
+              <div class="grid grid-cols-7 gap-2 text-center text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 mb-2">
+                <span>أحد</span><span>إثنين</span><span>ثلاثاء</span><span>أربعاء</span><span>خميس</span><span>جمعة</span><span>سبت</span>
+              </div>
+
+              <!-- Days Grid -->
+              <div id="calendar-grid" class="grid grid-cols-7 gap-2"></div>
+
+              <!-- Legend -->
+              <div class="mt-5 pt-4 border-t border-warmBorder dark:border-borderDark flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                <span>دليل الألوان (نسبة الإنجاز المشترك):</span>
+                <div class="flex items-center gap-3">
+                  <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark"></span> لا يوجد</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-emeraldPrimary/25 dark:bg-emeraldLight/25"></span> 1-49%</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-emeraldPrimary/60 dark:bg-emeraldLight/60"></span> 50-89%</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-emeraldPrimary dark:bg-emeraldLight"></span> 90-100%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Selected Day Detail Panel (5 cols) -->
+            <div class="lg:col-span-5 bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-5 sm:p-6 flex flex-col">
+              <div class="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-warmBorder dark:border-borderDark">
+                <div>
+                  <h3 id="cal-detail-title" class="text-base font-bold">تفاصيل اليوم</h3>
+                  <p id="cal-detail-subtitle" class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5"></p>
+                </div>
+                <span id="cal-detail-badge" class="text-xs font-bold px-2.5 py-1 rounded-xl bg-emeraldPrimary/10 dark:bg-emeraldLight/15 text-emeraldPrimary dark:text-emeraldLight">0%</span>
+              </div>
+
+              <div id="cal-detail-content" class="space-y-4 flex-1 overflow-y-auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 3: ورد القرآن اليومي ==================== -->
+        <section id="section-quran" class="hidden space-y-6 animate-fade-up">
+          <div class="bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-5 sm:p-6">
+            <!-- Header & Admin-Only Controls -->
+            <div class="flex flex-wrap items-center justify-between gap-4 pb-5 mb-5 border-b border-warmBorder dark:border-borderDark">
+              <div>
+                <h2 class="text-xl font-bold flex items-center gap-2 font-amiri">
+                  <span>📖</span>
+                  <span>ورد القرآن اليومي</span>
+                </h2>
+                <p id="quran-meta-text" class="text-xs text-neutral-500 dark:text-neutral-400 mt-1">صفحة القرآن المقررة لليوم</p>
+              </div>
+
+              <!-- STRICT ADMIN-ONLY (user1) UPLOAD / CHANGE / DELETE CONTROLS -->
+              <div id="quran-admin-controls" class="hidden flex items-center gap-2 flex-wrap">
+                <label for="quran-file-input"
+                  class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emeraldPrimary hover:bg-[#175747] dark:bg-emeraldLight dark:hover:bg-[#30947b] text-white dark:text-slateDark text-xs font-semibold transition">
+                  <span>⬆️</span>
+                  <span id="quran-upload-label">رفع صورة الصفحة</span>
+                </label>
+                <input id="quran-file-input" type="file" accept="image/*" class="hidden" />
+                <button id="quran-delete-btn" type="button"
+                  class="hidden px-3.5 py-2 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-medium transition">
+                  🗑️ حذف الصورة
+                </button>
+              </div>
+            </div>
+
+            <!-- Zoom & Reading Toolbar -->
+            <div id="quran-toolbar" class="hidden flex flex-wrap items-center justify-between gap-3 mb-4 bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark rounded-2xl px-4 py-2.5">
+              <div class="flex items-center gap-1.5">
+                <button id="quran-zoom-out" type="button" class="px-3 py-1 rounded-lg bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark text-xs font-bold hover:border-emeraldPrimary transition">−</button>
+                <span id="quran-zoom-val" class="text-xs font-semibold px-2 min-w-[46px] text-center">100%</span>
+                <button id="quran-zoom-in" type="button" class="px-3 py-1 rounded-lg bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark text-xs font-bold hover:border-emeraldPrimary transition">+</button>
+                <button id="quran-zoom-reset" type="button" class="px-2.5 py-1 rounded-lg text-xs text-neutral-500 hover:text-charcoal dark:hover:text-offWhite transition">إعادة</button>
+              </div>
+              <button id="quran-fullscreen-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark hover:border-emeraldPrimary text-xs font-medium transition">
+                🔍 وضع ملء الشاشة
+              </button>
+            </div>
+
+            <!-- Image Stage -->
+            <div class="relative min-h-[340px] max-h-[620px] overflow-auto rounded-2xl bg-alabaster dark:bg-slateDark border border-dashed border-warmBorder dark:border-borderDark flex items-center justify-center p-4 mb-5">
+              <div id="quran-empty-state" class="text-center py-10 max-w-sm">
+                <div class="text-4xl mb-3 opacity-60">🌿</div>
+                <p id="quran-empty-title" class="font-amiri text-xl text-charcoal dark:text-offWhite">لم تُرفع صفحة القرآن لليوم بعد</p>
+                <p id="quran-empty-desc" class="text-xs text-neutral-500 dark:text-neutral-400 mt-2 leading-relaxed"></p>
+              </div>
+              <img id="quran-img" src="" alt="صفحة القرآن اليومية" class="hidden max-w-full rounded-xl shadow-sm transition-transform duration-200 origin-top" />
+            </div>
+
+            <!-- Completion Bar & Both Users' Badges -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+              <div class="flex items-center gap-4 text-xs flex-wrap">
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark">
+                  <span id="quran-u1-dot" class="w-2 h-2 rounded-full bg-neutral-400"></span>
+                  <span id="quran-u1-status">أحمد: قيد الانتظار</span>
+                </div>
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark">
+                  <span id="quran-u2-dot" class="w-2 h-2 rounded-full bg-neutral-400"></span>
+                  <span id="quran-u2-status">زميلي: قيد الانتظار</span>
+                </div>
+              </div>
+
+              <button id="quran-complete-btn" type="button"
+                class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emeraldPrimary hover:bg-[#175747] dark:bg-emeraldLight dark:hover:bg-[#30947b] text-white dark:text-slateDark text-sm font-semibold transition flex items-center justify-center gap-2">
+                <span id="quran-complete-text">✓ أتممت القراءة</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 4: الأذكار اليومية ==================== -->
+        <section id="section-adhkar" class="hidden space-y-6 animate-fade-up">
+          <div class="bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+              <div>
+                <h2 class="text-xl font-bold flex items-center gap-2 font-amiri">
+                  <span>🤲</span>
+                  <span>الأذكار اليومية</span>
+                </h2>
+                <div class="flex items-center gap-3 mt-1 text-xs text-neutral-500 dark:text-neutral-400 flex-wrap">
+                  <span id="adhkar-u1-badges"></span>
+                  <span class="opacity-40">|</span>
+                  <span id="adhkar-u2-badges"></span>
+                </div>
+              </div>
+
+              <!-- Segmented Tabs -->
+              <div class="inline-flex p-1 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark">
+                <button id="tab-morning" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition">☀️ أذكار الصباح</button>
+                <button id="tab-evening" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition">🌙 أذكار المساء</button>
+              </div>
+            </div>
+
+            <!-- Progress & Quick Actions -->
+            <div class="mb-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
+                <span id="adhkar-progress-text" class="text-neutral-500 dark:text-neutral-400">اضغط على أي ذكر للعدّ</span>
+                <div class="flex items-center gap-2">
+                  <button id="adhkar-complete-all" type="button" class="px-3 py-1 rounded-lg bg-emeraldPrimary/10 dark:bg-emeraldLight/15 text-emeraldPrimary dark:text-emeraldLight font-medium hover:opacity-85 transition">
+                    تحديد الكل كمكتمل
+                  </button>
+                  <button id="adhkar-reset-btn" type="button" class="px-3 py-1 rounded-lg bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark text-neutral-500 hover:text-charcoal dark:hover:text-offWhite transition">
+                    إعادة العداد
+                  </button>
+                </div>
+              </div>
+              <div class="w-full h-2 bg-alabaster dark:bg-slateDark rounded-full overflow-hidden">
+                <div id="adhkar-progress-bar" class="h-full bg-emeraldPrimary dark:bg-emeraldLight rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Adhkar Cards -->
+            <div id="adhkar-list" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 5: الإعدادات والحساب ==================== -->
+        <section id="section-settings" class="hidden space-y-6 animate-fade-up">
+          <!-- General Preferences & Connection Info -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-5 sm:p-6 space-y-4">
+              <h2 class="text-lg font-bold">تفضيلات الواجهة والصوت</h2>
+              <div class="flex items-center justify-between py-2 border-b border-warmBorder dark:border-borderDark">
+                <div>
+                  <p class="text-sm font-medium">المظهر (الوضع النهاري / الليلي)</p>
+                  <p class="text-xs text-neutral-500 dark:text-neutral-400">يُحفظ تفضيلك على هذا الجهاز</p>
+                </div>
+                <button id="settings-theme-btn" type="button" class="px-3.5 py-2 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark text-xs font-medium">
+                  <span class="hidden dark:inline">☀️ التبديل للنهاري</span>
+                  <span class="inline dark:hidden">🌙 التبديل لليلي</span>
+                </button>
+              </div>
+              <div class="flex items-center justify-between py-2">
+                <div>
+                  <p class="text-sm font-medium">صوت الإنجاز الهادئ</p>
+                  <p class="text-xs text-neutral-500 dark:text-neutral-400">نغمة لطيفة عند إتمام مهمة أو ورد</p>
+                </div>
+                <button id="settings-sound-btn" type="button" class="px-3.5 py-2 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark text-xs font-medium">
+                  🔔 مفعّل
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div>
+                <h2 class="text-lg font-bold mb-2">حالة الاتصال والمزامنة</h2>
+                <p id="settings-conn-desc" class="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed"></p>
+              </div>
+              <div id="settings-conn-badge" class="inline-flex items-center gap-2 self-start px-3.5 py-2 rounded-xl text-xs font-semibold"></div>
+            </div>
+          </div>
+
+          <!-- ADMIN ACCOUNT MANAGEMENT PANEL (VISIBLE ONLY TO user1) -->
+          <div id="admin-accounts-panel" class="hidden bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-5 sm:p-6">
+            <div class="mb-5">
+              <h2 class="text-lg font-bold flex items-center gap-2">
+                <span>🔐</span>
+                <span>إدارة الحسابات (صلاحية الأدمن فقط)</span>
+              </h2>
+              <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1">يمكنك تعديل اسم المستخدم وكلمة المرور والاسم الظاهر لك ولزميلك وحفظها أونلاين دون فقدان أي بيانات أو سجل.</p>
+            </div>
+
+            <form id="admin-accounts-form" class="space-y-6">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- User 1 Fields -->
+                <div class="p-4 rounded-2xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark space-y-3">
+                  <h3 class="text-sm font-bold text-emeraldPrimary dark:text-emeraldLight">حساب 1 (أنت — الأدمن)</h3>
+                  <div>
+                    <label class="block text-xs text-neutral-500 mb-1">الاسم الظاهر</label>
+                    <input id="admin-u1-name" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark text-sm focus:outline-none focus:ring-2 focus:ring-emeraldPrimary/40" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-neutral-500 mb-1">اسم المستخدم (لتسجيل الدخول)</label>
+                    <input id="admin-u1-username" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark text-sm focus:outline-none focus:ring-2 focus:ring-emeraldPrimary/40" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-neutral-500 mb-1">كلمة المرور</label>
+                    <input id="admin-u1-password" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark text-sm focus:outline-none focus:ring-2 focus:ring-emeraldPrimary/40" />
+                  </div>
+                </div>
+
+                <!-- User 2 Fields -->
+                <div class="p-4 rounded-2xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark space-y-3">
+                  <h3 class="text-sm font-bold text-antiqueGold dark:text-goldLight">حساب 2 (زميلك)</h3>
+                  <div>
+                    <label class="block text-xs text-neutral-500 mb-1">الاسم الظاهر</label>
+                    <input id="admin-u2-name" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark text-sm focus:outline-none focus:ring-2 focus:ring-antiqueGold/40" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-neutral-500 mb-1">اسم المستخدم (لتسجيل الدخول)</label>
+                    <input id="admin-u2-username" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark text-sm focus:outline-none focus:ring-2 focus:ring-antiqueGold/40" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-neutral-500 mb-1">كلمة المرور</label>
+                    <input id="admin-u2-password" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark text-sm focus:outline-none focus:ring-2 focus:ring-antiqueGold/40" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex justify-end">
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-emeraldPrimary hover:bg-[#175747] dark:bg-emeraldLight dark:hover:bg-[#30947b] text-white dark:text-slateDark text-sm font-semibold transition">
+                  حفظ بيانات الحسابين أونلاين
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- PARTNER ACCOUNT PANEL (VISIBLE ONLY TO user2) -->
+          <div id="partner-account-panel" class="hidden bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-5 sm:p-6">
+            <h2 class="text-lg font-bold mb-1">معلومات حسابك</h2>
+            <p class="text-xs text-neutral-500 dark:text-neutral-400 mb-4">بيانات الدخول تُدار من قِبل الأدمن، ويمكنك تعديل اسمك الظاهر هنا.</p>
+            <form id="partner-name-form" class="max-w-md space-y-3.5">
+              <div>
+                <label class="block text-xs text-neutral-500 mb-1">اسم المستخدم (للقراءة فقط)</label>
+                <input id="partner-readonly-username" type="text" disabled class="w-full px-3.5 py-2 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark text-sm opacity-70 cursor-not-allowed" />
+              </div>
+              <div>
+                <label class="block text-xs text-neutral-500 mb-1">الاسم الظاهر</label>
+                <input id="partner-edit-name" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark text-sm focus:outline-none focus:ring-2 focus:ring-emeraldPrimary/40" />
+              </div>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-emeraldPrimary dark:bg-emeraldLight text-white dark:text-slateDark text-xs font-semibold transition">
+                حفظ الاسم الظاهر
+              </button>
+            </form>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Edit Shared Note Modal -->
+  <div id="note-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-6 shadow-xl animate-fade-up">
+      <h3 class="text-lg font-bold mb-1">تعديل ملاحظة اليوم المشتركة</h3>
+      <p class="text-xs text-neutral-500 dark:text-neutral-400 mb-4">اكتب دعوة جميلة أو تذكيراً سريعاً يظهر لك ولزميلك.</p>
+      <textarea id="note-modal-input" rows="3" maxlength="220" placeholder="اكتب رسالتك هنا..."
+        class="w-full px-4 py-3 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark text-sm focus:outline-none focus:ring-2 focus:ring-antiqueGold/50 mb-4 resize-none"></textarea>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancel-note-modal" type="button" class="px-4 py-2 rounded-xl border border-warmBorder dark:border-borderDark text-xs font-medium">إلغاء</button>
+        <button id="save-note-modal" type="button" class="px-4 py-2 rounded-xl bg-antiqueGold dark:bg-goldLight text-white dark:text-slateDark text-xs font-semibold">حفظ الملاحظة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Day Confirmation Modal -->
+  <div id="new-day-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark rounded-3xl p-6 shadow-xl animate-fade-up">
+      <div class="w-12 h-12 rounded-2xl bg-antiqueGold/15 text-2xl flex items-center justify-center mb-4">🌅</div>
+      <h3 class="text-lg font-bold mb-2">بدء يوم دراسي جديد؟</h3>
+      <p class="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed mb-5">
+        سيتم حفظ إنجازك الحالي في <strong>رزمانة الإنجاز</strong>، وتحديث عداد الاستمرارية، ثم تصفير <strong>مهامك أنت فقط</strong> دون المساس بمهام زميلك.
+      </p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancel-new-day" type="button" class="px-4 py-2 rounded-xl border border-warmBorder dark:border-borderDark text-xs font-medium">إلغاء</button>
+        <button id="confirm-new-day" type="button" class="px-4 py-2 rounded-xl bg-emeraldPrimary dark:bg-emeraldLight text-white dark:text-slateDark text-xs font-semibold">نعم، ابدأ يوماً جديداً</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quran Fullscreen Modal -->
+  <div id="quran-fullscreen-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col">
+    <div class="flex items-center justify-between px-5 py-3.5 border-b border-white/10 text-white">
+      <div class="flex items-center gap-3">
+        <span class="text-sm font-semibold font-amiri">📖 ورد القرآن اليومي</span>
+        <div class="flex items-center gap-1 bg-white/10 rounded-xl p-1">
+          <button id="fs-zoom-out" type="button" class="px-2.5 py-1 rounded-lg hover:bg-white/15 text-xs font-bold">−</button>
+          <span id="fs-zoom-val" class="text-xs px-1.5">100%</span>
+          <button id="fs-zoom-in" type="button" class="px-2.5 py-1 rounded-lg hover:bg-white/15 text-xs font-bold">+</button>
+        </div>
+      </div>
+      <button id="close-quran-fs" type="button" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium transition">إغلاق ✕</button>
+    </div>
+    <div class="flex-1 overflow-auto flex items-center justify-center p-4">
+      <img id="fs-quran-img" src="" alt="صفحة القرآن مكبرة" class="max-w-full rounded-xl shadow-2xl transition-transform duration-200 origin-center" />
+    </div>
+  </div>
+
+  <!-- Floating Motivational Toast & Dua -->
+  <div id="dua-toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] sm:w-auto">
+    <div class="bg-charcoal dark:bg-offWhite text-offWhite dark:text-charcoal px-5 py-3.5 rounded-2xl shadow-xl border border-white/10 dark:border-black/10 flex items-center gap-3">
+      <span id="toast-icon" class="text-xl shrink-0">🌿</span>
+      <p id="toast-message" class="font-amiri text-base sm:text-lg leading-snug"></p>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APPLICATION SCRIPT ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // [1] إعدادات الحسابات الافتراضية — عدّل اليوزر والباسورد والاسم هنا قبل الرفع
+    // =========================================================================
+    const ACCOUNTS_CONFIG = {
+      user1: { username: "admin", password: "1234", name: "أحمد" },     // حساب الأدمن (يرفع القرآن ويدير الحسابات)
+      user2: { username: "partner", password: "1234", name: "زميلي" }   // حساب زميلك
+    };
+
+    // =========================================================================
+    // [2] إعدادات Firebase للمزامنة أونلاين — الصق بيانات مشروعك من Firebase هنا
+    // =========================================================================
+const MANUAL_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAIOXloKp8CaKaTwz7nDCfIiD4uMgtOhyE",
+  authDomain: "dirasa-ebf61.firebaseapp.com",
+  projectId: "dirasa-ebf61",
+  storageBucket: "dirasa-ebf61.firebasestorage.app",
+  messagingSenderId: "415803487486",
+  appId: "1:415803487486:web:694ac392bbfde1fb9b21af",
+  measurementId: "G-GEVT6J1LB0"
+};
+
+    // ==================== CONSTANTS & CONTENT ====================
+    const ARABIC_MONTHS = [
+      'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+    ];
+
+    const DUAS = {
+      task: [
+        "عاش! اللهم بارك لك في وقتك وافتح عليك فتوح العارفين.",
+        "إنجاز رائع، خطوة جديدة تقربك من هدفك.. ربنا يوفقك وييسر أمرك.",
+        "أحسنت! اللهم علّمنا ما ينفعنا وانفعنا بما علّمتنا وزدنا علماً.",
+        "ممتاز! ربنا يكتب لك التوفيق والسداد ويبارك في تعبك.",
+        "بارك الله في همّتك! اللهم لا سهل إلا ما جعلته سهلاً."
+      ],
+      quran: [
+        "تقبّل الله منك، اللهم اجعل القرآن العظيم ربيع قلوبنا ونور صدورنا وجلاء أحزاننا.",
+        "هنيئاً لك! اللهم ارفعنا بالقرآن وانفعنا به واجعله شفيعاً لنا."
+      ],
+      adhkar: [
+        "حفظك الله بحفظه وبارك لك في يومك وكتب لك الطمأنينة والتوفيق.",
+        "أحسنت! اللهم احفظنا من بين أيدينا ومن خلفنا وبارك لنا في يومنا."
+      ],
+      celebration: [
+        "ما شاء الله! أتممت مهامك اليومية بنسبة 100% — ربنا يبارك لك ويسعدك!"
+      ],
+      info: [
+        "تم الحفظ بنجاح أونلاين ✓"
+      ]
+    };
+
+    const ADHKAR_DATA = {
+      morning: [
+        { id: 'm1', text: 'آية الكرسي: ﴿اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ...﴾', count: 1 },
+        { id: 'm2', text: 'قراءة سورة الإخلاص والفلق والناس (المعوذات).', count: 3 },
+        { id: 'm3', text: 'اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك عليّ وأبوء بذنبي فاغفر لي فإنه لا يغفر الذنوب إلا أنت.', count: 1 },
+        { id: 'm4', text: 'اللهم بك أصبحنا وبك أمسينا وبك نحيا وبك نموت وإليك النشور.', count: 1 },
+        { id: 'm5', text: 'رضيت بالله رباً، وبالإسلام ديناً، وبمحمد ﷺ نبياً ورسولاً.', count: 3 },
+        { id: 'm6', text: 'بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم.', count: 3 },
+        { id: 'm7', text: 'حسبي الله لا إله إلا هو عليه توكلت وهو رب العرش العظيم.', count: 7 },
+        { id: 'm8', text: 'سبحان الله وبحمده، عدد خلقه، ورضا نفسه، وزنة عرشه، ومداد كلماته.', count: 3 }
+      ],
+      evening: [
+        { id: 'e1', text: 'آية الكرسي: ﴿اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ...﴾', count: 1 },
+        { id: 'e2', text: 'قراءة سورة الإخلاص والفلق والناس (المعوذات).', count: 3 },
+        { id: 'e3', text: 'اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك... (سيد الاستغفار).', count: 1 },
+        { id: 'e4', text: 'اللهم بك أمسينا وبك أصبحنا وبك نحيا وبك نموت وإليك المصير.', count: 1 },
+        { id: 'e5', text: 'أعوذ بكلمات الله التامات من شر ما خلق.', count: 3 },
+        { id: 'e6', text: 'بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم.', count: 3 },
+        { id: 'e7', text: 'رضيت بالله رباً، وبالإسلام ديناً، وبمحمد ﷺ نبياً ورسولاً.', count: 3 },
+        { id: 'e8', text: 'حسبي الله لا إله إلا هو عليه توكلت وهو رب العرش العظيم.', count: 7 }
+      ]
+    };
+
+    // ==================== DATE HELPERS ====================
+    function getTodayKey() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatArabicFullDate(dateObj = new Date()) {
+      return dateObj.toLocaleDateString('ar-EG', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+    }
+
+    function createInitialCounts(tab) {
+      const obj = {};
+      ADHKAR_DATA[tab].forEach(item => { obj[item.id] = item.count; });
+      return obj;
+    }
+
+    function createDefaultUserState() {
+      return {
+        tasks: [],
+        status: 'studying',
+        streak: 0,
+        quranDone: false,
+        adhkarMorningDone: false,
+        adhkarEveningDone: false,
+        morningCounts: createInitialCounts('morning'),
+        eveningCounts: createInitialCounts('evening')
+      };
+    }
+
+    function createDefaultStateDoc() {
+      return {
+        accounts: structuredClone(ACCOUNTS_CONFIG),
+        currentDayKey: getTodayKey(),
+        sharedNote: {
+          text: 'اللهم بارك لنا في وقتنا وجهدنا، وافتح علينا فتوح العارفين 🌿',
+          authorName: ACCOUNTS_CONFIG.user1.name,
+          updatedAt: Date.now()
+        },
+        users: {
+          user1: createDefaultUserState(),
+          user2: createDefaultUserState()
+        }
+      };
+    }
+
+    const DEFAULT_QURAN_DOC = {
+      imageDataUrl: '',
+      uploadedAt: null,
+      pageLabel: ''
+    };
+
+    // ==================== APP RUNTIME VARIABLES ====================
+    let db = null;
+    let auth = null;
+    let firebaseUser = null;
+    let isFirebaseOnline = false;
+    let useCanvasPath = false;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'dirasa-app';
+
+    let appState = createDefaultStateDoc();
+    let quranDoc = structuredClone(DEFAULT_QURAN_DOC);
+    let calendarDoc = {}; // { 'YYYY-MM-DD': { user1: {...}, user2: {...} } }
+
+    let currentUserKey = null; // 'user1' or 'user2'
+    let activeSection = 'dashboard';
+    let activeAdhkarTab = 'morning';
+    let editingTaskId = null;
+    let soundEnabled = localStorage.getItem('dirasa_sound') !== 'off';
+    let quranZoom = 1;
+    let fsZoom = 1;
+    let toastTimer = null;
+
+    // Calendar UI State
+    const nowDate = new Date();
+    let calViewYear = nowDate.getFullYear();
+    let calViewMonth = nowDate.getMonth();
+    let selectedDayKey = getTodayKey();
+
+    // ==================== STORAGE & HYBRID FIREBASE ====================
+    function getDocRef(docName) {
+      if (useCanvasPath) {
+        return doc(db, 'artifacts', appId, 'public', 'data', 'dirasa_v3', docName);
+      }
+      return doc(db, 'dirasa_app', docName);
+    }
+
+    function getColRef() {
+      if (useCanvasPath) {
+        return collection(db, 'artifacts', appId, 'public', 'data', 'dirasa_v3');
+      }
+      return collection(db, 'dirasa_app');
+    }
+
+    function loadLocalFallback() {
+      try {
+        const s = localStorage.getItem('dirasa_local_state');
+        const q = localStorage.getItem('dirasa_local_quran');
+        const c = localStorage.getItem('dirasa_local_calendar');
+        if (s) appState = { ...createDefaultStateDoc(), ...JSON.parse(s) };
+        if (q) quranDoc = { ...DEFAULT_QURAN_DOC, ...JSON.parse(q) };
+        if (c) calendarDoc = JSON.parse(c);
+      } catch (e) {
+        console.warn('Local fallback load error:', e);
+      }
+    }
+
+    function saveLocalFallback(docName, data) {
+      try {
+        localStorage.setItem(`dirasa_local_${docName}`, JSON.stringify(data));
+      } catch (e) {
+        console.warn('LocalStorage quota warning:', e);
+      }
+    }
+
+    async function persistDoc(docName, data) {
+      if (docName === 'state') appState = data;
+      if (docName === 'quran') quranDoc = data;
+      if (docName === 'calendar') calendarDoc = data;
+
+      renderAll();
+
+      if (isFirebaseOnline && db && firebaseUser) {
+        try {
+          await setDoc(getDocRef(docName), data);
+        } catch (err) {
+          console.error(`Error saving ${docName} to Firebase:`, err);
+        }
+      } else {
+        saveLocalFallback(docName, data);
+      }
+    }
+
+    async function initFirebaseOrLocal() {
+      let config = null;
+
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          config = JSON.parse(__firebase_config);
+          useCanvasPath = true;
+        } catch (e) { config = null; }
+      } else if (MANUAL_FIREBASE_CONFIG.apiKey && MANUAL_FIREBASE_CONFIG.apiKey.trim() !== '') {
+        config = MANUAL_FIREBASE_CONFIG;
+        useCanvasPath = false;
+      }
+
+      if (!config) {
+        isFirebaseOnline = false;
+        loadLocalFallback();
+        updateSyncUI(false);
+        checkAutoDailyRollover();
+        tryAutoLogin();
+        return;
+      }
+
+      try {
+        const app = initializeApp(config);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // Authenticate FIRST before any Firestore query
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          firebaseUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          firebaseUser = cred.user;
+        }
+
+        if (!firebaseUser) throw new Error('Auth failed');
+        isFirebaseOnline = true;
+        updateSyncUI(true);
+
+        // Ensure initial docs exist
+        const stateRef = getDocRef('state');
+        const stateSnap = await getDoc(stateRef);
+        if (!stateSnap.exists()) {
+          await setDoc(stateRef, appState);
+        }
+        const quranRef = getDocRef('quran');
+        if (!(await getDoc(quranRef)).exists()) {
+          await setDoc(quranRef, quranDoc);
+        }
+        const calRef = getDocRef('calendar');
+        if (!(await getDoc(calRef)).exists()) {
+          await setDoc(calRef, calendarDoc);
+        }
+
+        // Real-time listener with error callback
+        let firstLoadDone = false;
+        onSnapshot(getColRef(), (snapshot) => {
+          snapshot.forEach((docSnap) => {
+            if (docSnap.id === 'state') {
+              appState = { ...createDefaultStateDoc(), ...docSnap.data() };
+            } else if (docSnap.id === 'quran') {
+              quranDoc = { ...DEFAULT_QURAN_DOC, ...docSnap.data() };
+            } else if (docSnap.id === 'calendar') {
+              calendarDoc = docSnap.data() || {};
+            }
+          });
+
+          if (!firstLoadDone) {
+            firstLoadDone = true;
+            checkAutoDailyRollover();
+            tryAutoLogin();
+          }
+          renderAll();
+        }, (err) => {
+          console.error('Firestore listener error:', err);
+          isFirebaseOnline = false;
+          updateSyncUI(false);
+        });
+      } catch (err) {
+        console.error('Firebase init failed, using local fallback:', err);
+        isFirebaseOnline = false;
+        loadLocalFallback();
+        updateSyncUI(false);
+        checkAutoDailyRollover();
+        tryAutoLogin();
+      }
+    }
+
+    function updateSyncUI(online) {
+      const loginBadge = document.getElementById('login-sync-status');
+      const headerBadge = document.getElementById('sync-badge');
+      const connDesc = document.getElementById('settings-conn-desc');
+      const connBadge = document.getElementById('settings-conn-badge');
+
+      if (online) {
+        const html = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span class="text-emerald-700 dark:text-emerald-400 font-medium">متصل أونلاين (مزامنة فورية)</span>`;
+        if (loginBadge) loginBadge.innerHTML = html;
+        if (headerBadge) headerBadge.innerHTML = html;
+        if (connDesc) connDesc.textContent = 'الموقع متصل بقاعدة البيانات السحابية بنجاح. كل مهمة أو صفحة قرآن أو إنجاز يُحفظ فوراً ويظهر عند زميلك في نفس اللحظة.';
+        if (connBadge) {
+          connBadge.className = 'inline-flex items-center gap-2 self-start px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20';
+          connBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> متصل بـ Firebase أونلاين`;
+        }
+      } else {
+        const html = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>وضع تجريبي محلي</span>`;
+        if (loginBadge) loginBadge.innerHTML = html;
+        if (headerBadge) headerBadge.innerHTML = html;
+        if (connDesc) connDesc.textContent = 'أنت تعمل حالياً في الوضع التجريبي المحلي (يُحفظ على هذا الجهاز فقط). لتفعيل المزامنة الأونلاين مع زميلك، أضف بيانات Firebase في أعلى ملف الموقع.';
+        if (connBadge) {
+          connBadge.className = 'inline-flex items-center gap-2 self-start px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20';
+          connBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> وضع تجريبي محلي`;
+        }
+      }
+    }
+
+    // ==================== AUTOMATIC DAILY ROLLOVER & ARCHIVING ====================
+    function buildUserDaySummary(uKey) {
+      const u = appState.users[uKey] || createDefaultUserState();
+      const tasks = u.tasks || [];
+      const completedTasks = tasks.filter(t => t.completed).map(t => t.text);
+      const totalTasks = tasks.length;
+      const worshipDone = (u.quranDone ? 1 : 0) + (u.adhkarMorningDone ? 1 : 0) + (u.adhkarEveningDone ? 1 : 0);
+      const totalUnits = totalTasks + 3;
+      const doneUnits = completedTasks.length + worshipDone;
+      const pct = totalUnits > 0 ? Math.round((doneUnits / totalUnits) * 100) : 0;
+
+      return {
+        completedTasks,
+        totalTasks,
+        completionPct: pct,
+        quranDone: !!u.quranDone,
+        adhkarMorningDone: !!u.adhkarMorningDone,
+        adhkarEveningDone: !!u.adhkarEveningDone
+      };
+    }
+
+    function checkAutoDailyRollover() {
+      const todayKey = getTodayKey();
+      const storedKey = appState.currentDayKey;
+      if (!storedKey || todayKey <= storedKey) return;
+
+      // Archive previous day for BOTH user1 and user2
+      const updatedCalendar = structuredClone(calendarDoc);
+      updatedCalendar[storedKey] = {
+        user1: buildUserDaySummary('user1'),
+        user2: buildUserDaySummary('user2')
+      };
+
+      const updatedState = structuredClone(appState);
+      ['user1', 'user2'].forEach(uKey => {
+        const u = updatedState.users[uKey];
+        const summary = updatedCalendar[storedKey][uKey];
+        const earnedDay = summary.completedTasks.length > 0 || summary.quranDone || summary.adhkarMorningDone || summary.adhkarEveningDone;
+        if (earnedDay) {
+          u.streak = (u.streak || 0) + 1;
+        }
+        // Keep uncompleted tasks, clear completed tasks
+        u.tasks = (u.tasks || []).filter(t => !t.completed);
+        u.quranDone = false;
+        u.adhkarMorningDone = false;
+        u.adhkarEveningDone = false;
+        u.morningCounts = createInitialCounts('morning');
+        u.eveningCounts = createInitialCounts('evening');
+      });
+
+      updatedState.currentDayKey = todayKey;
+      persistDoc('calendar', updatedCalendar);
+      persistDoc('state', updatedState);
+    }
+
+    // ==================== THEME, SOUND, TOAST & CONFETTI ====================
+    function applySavedTheme() {
+      const saved = localStorage.getItem('dirasa_theme') || 'light';
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    }
+
+    function toggleTheme() {
+      const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+      document.documentElement.classList.toggle('dark', next === 'dark');
+      localStorage.setItem('dirasa_theme', next);
+    }
+
+    function playChime(type = 'soft') {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const notes = type === 'celebrate' ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.08);
+          gain.gain.setValueAtTime(0.001, now + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.07, now + i * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.08);
+          osc.stop(now + i * 0.08 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    function showToast(category, icon = '🌿', customText = null) {
+      const list = DUAS[category] || DUAS.task;
+      const msg = customText || list[Math.floor(Math.random() * list.length)];
+      const toast = document.getElementById('dua-toast');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-message').textContent = msg;
+      toast.classList.remove('hidden', 'toast-enter');
+      void toast.offsetWidth;
+      toast.classList.add('toast-enter');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 4500);
+    }
+
+    function triggerConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#1E6B58', '#C89A3D', '#3AA88D', '#E0B45A', '#E88D72'];
+      const particles = Array.from({ length: 65 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 120,
+        r: 4 + Math.random() * 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vx: (Math.random() - 0.5) * 3,
+        vy: 2.5 + Math.random() * 3.5,
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 0.15
+      }));
+
+      let frames = 0;
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 110) requestAnimationFrame(animate);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      animate();
+    }
+
+    // ==================== AUTH & NAVIGATION ====================
+    function tryAutoLogin() {
+      const remembered = localStorage.getItem('dirasa_remembered_user');
+      if (remembered === 'user1' || remembered === 'user2') {
+        enterApp(remembered);
+      }
+    }
+
+    function enterApp(userKey) {
+      currentUserKey = userKey;
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      switchSection('dashboard');
+      renderAll();
+    }
+
+    function switchSection(sectionName) {
+      activeSection = sectionName;
+      const sections = ['dashboard', 'calendar', 'quran', 'adhkar', 'settings'];
+      sections.forEach(sec => {
+        document.getElementById(`section-${sec}`).classList.toggle('hidden', sec !== sectionName);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.section === sectionName;
+        btn.className = isActive
+          ? 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-emeraldPrimary/10 dark:bg-emeraldLight/15 text-emeraldPrimary dark:text-emeraldLight transition'
+          : 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:bg-alabaster dark:hover:bg-slateDark transition';
+      });
+
+      closeMobileSidebar();
+      renderAll();
+    }
+
+    function openMobileSidebar() {
+      document.getElementById('sidebar').classList.remove('translate-x-full');
+      document.getElementById('mobile-sidebar-backdrop').classList.remove('hidden');
+    }
+
+    function closeMobileSidebar() {
+      document.getElementById('sidebar').classList.add('translate-x-full');
+      document.getElementById('mobile-sidebar-backdrop').classList.add('hidden');
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function getPartnerKey() {
+      return currentUserKey === 'user1' ? 'user2' : 'user1';
+    }
+
+    function formatStatus(status) {
+      if (status === 'studying') return { label: 'يدرس الآن', dot: 'bg-emerald-500' };
+      if (status === 'break') return { label: 'في استراحة', dot: 'bg-antiqueGold dark:bg-goldLight' };
+      return { label: 'غير متصل', dot: 'bg-neutral-400' };
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function renderAll() {
+      if (!currentUserKey) return;
+      const partnerKey = getPartnerKey();
+      const myAcc = appState.accounts[currentUserKey];
+      const partnerAcc = appState.accounts[partnerKey];
+      const myData = appState.users[currentUserKey] || createDefaultUserState();
+      const partnerData = appState.users[partnerKey] || createDefaultUserState();
+
+      // Header Date & Combined Team Progress
+      document.getElementById('header-arabic-date').textContent = formatArabicFullDate();
+      const s1 = buildUserDaySummary('user1');
+      const s2 = buildUserDaySummary('user2');
+      const teamPct = Math.round((s1.completionPct + s2.completionPct) / 2);
+      document.getElementById('team-progress-text').textContent = `${teamPct}%`;
+      document.getElementById('team-progress-bar').style.width = `${teamPct}%`;
+
+      // Sidebar Footer
+      document.getElementById('sidebar-avatar').textContent = (myAcc.name || 'د').charAt(0);
+      document.getElementById('sidebar-user-name').textContent = myAcc.name;
+      document.getElementById('sidebar-user-role').textContent = currentUserKey === 'user1' ? 'حساب الأدمن' : 'شريك الدراسة';
+      document.getElementById('sidebar-streak').textContent = myData.streak || 0;
+      document.getElementById('my-status-select').value = myData.status || 'studying';
+
+      // Render Active Section
+      if (activeSection === 'dashboard') renderDashboard(myData, partnerAcc, partnerData);
+      if (activeSection === 'calendar') renderCalendar();
+      if (activeSection === 'quran') renderQuran();
+      if (activeSection === 'adhkar') renderAdhkar(myData);
+      if (activeSection === 'settings') renderSettings();
+    }
+
+    function renderDashboard(myData, partnerAcc, partnerData) {
+      // 1. Shared Note
+      const note = appState.sharedNote || {};
+      document.getElementById('shared-note-text').textContent = note.text || '';
+      const timeStr = note.updatedAt ? new Date(note.updatedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
+      document.getElementById('shared-note-meta').textContent = note.authorName ? `آخر تعديل بواسطة ${note.authorName} • ${timeStr}` : '';
+
+      // 2. Partner Live Status Card
+      const pStatus = formatStatus(partnerData.status);
+      const pSummary = buildUserDaySummary(getPartnerKey());
+      document.getElementById('partner-card-name').textContent = partnerAcc.name;
+      document.getElementById('partner-card-dot').className = `w-2.5 h-2.5 rounded-full ${pStatus.dot}`;
+      document.getElementById('partner-card-status').textContent = pStatus.label;
+      document.getElementById('partner-card-pct').textContent = `${pSummary.completionPct}%`;
+      document.getElementById('partner-card-streak').textContent = partnerData.streak || 0;
+      document.getElementById('partner-mini-quran').textContent = `📖 القرآن: ${partnerData.quranDone ? 'تم ✓' : '—'}`;
+      document.getElementById('partner-mini-morning').textContent = `☀️ الصباح: ${partnerData.adhkarMorningDone ? 'تم ✓' : '—'}`;
+      document.getElementById('partner-mini-evening').textContent = `🌙 المساء: ${partnerData.adhkarEveningDone ? 'تم ✓' : '—'}`;
+
+      // 3. My Worship Summary
+      const qPill = document.getElementById('summary-quran-pill');
+      qPill.textContent = myData.quranDone ? 'تمت القراءة ✓' : 'قيد الانتظار';
+      qPill.className = myData.quranDone ? 'font-semibold text-emeraldPrimary dark:text-emeraldLight' : 'font-medium text-neutral-400';
+
+      const mPill = document.getElementById('summary-morning-pill');
+      mPill.textContent = myData.adhkarMorningDone ? 'تم ✓' : '—';
+      mPill.className = myData.adhkarMorningDone ? 'font-semibold text-emeraldPrimary dark:text-emeraldLight' : 'text-neutral-400';
+
+      const ePill = document.getElementById('summary-evening-pill');
+      ePill.textContent = myData.adhkarEveningDone ? 'تم ✓' : '—';
+      ePill.className = myData.adhkarEveningDone ? 'font-semibold text-emeraldPrimary dark:text-emeraldLight' : 'text-neutral-400';
+
+      // 4. My Tasks
+      const myTasks = myData.tasks || [];
+      const myDone = myTasks.filter(t => t.completed).length;
+      const myPct = myTasks.length > 0 ? Math.round((myDone / myTasks.length) * 100) : 0;
+      document.getElementById('my-tasks-count').textContent = `${myDone} / ${myTasks.length} مهام منجزة`;
+      document.getElementById('my-tasks-pct').textContent = `${myPct}%`;
+      document.getElementById('my-tasks-bar').style.width = `${myPct}%`;
+
+      const myListEl = document.getElementById('my-tasks-list');
+      if (myTasks.length === 0) {
+        myListEl.innerHTML = `<div class="text-center py-10 text-neutral-400 text-sm">لا توجد مهام بعد — أضف أول مهمة لتبدأ يومك بنشاط ✨</div>`;
+      } else {
+        myListEl.innerHTML = myTasks.map(task => {
+          if (editingTaskId === task.id) {
+            return `
+              <div class="flex items-center gap-2 p-2.5 rounded-2xl bg-alabaster dark:bg-slateDark border border-emeraldPrimary dark:border-emeraldLight">
+                <input id="edit-input-${task.id}" type="text" value="${escapeHtml(task.text)}" class="flex-1 bg-transparent text-sm focus:outline-none px-1" />
+                <button data-action="save-edit" data-id="${task.id}" class="px-2.5 py-1 rounded-lg bg-emeraldPrimary dark:bg-emeraldLight text-white dark:text-slateDark text-xs font-semibold">حفظ</button>
+                <button data-action="cancel-edit" class="px-2 py-1 rounded-lg text-xs text-neutral-500">إلغاء</button>
+              </div>`;
+          }
+          return `
+            <div class="group flex items-center justify-between gap-3 p-3 rounded-2xl border transition ${
+              task.completed
+                ? 'bg-emeraldPrimary/5 dark:bg-emeraldLight/10 border-emeraldPrimary/20 dark:border-emeraldLight/25'
+                : 'bg-alabaster/60 dark:bg-slateDark/60 border-warmBorder dark:border-borderDark hover:border-emeraldPrimary/40'
+            }">
+              <button type="button" data-action="toggle" data-id="${task.id}" class="flex items-center gap-3 flex-1 text-right min-w-0">
+                <span class="w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 text-xs transition ${
+                  task.completed
+                    ? 'bg-emeraldPrimary dark:bg-emeraldLight border-emeraldPrimary dark:border-emeraldLight text-white dark:text-slateDark'
+                    : 'border-neutral-300 dark:border-neutral-600 bg-white dark:bg-surfaceDark'
+                }">${task.completed ? '✓' : ''}</span>
+                <span class="text-sm truncate ${task.completed ? 'line-through text-neutral-400 dark:text-neutral-500' : 'text-charcoal dark:text-offWhite'}">${escapeHtml(task.text)}</span>
+              </button>
+              <div class="flex items-center gap-1 opacity-100 sm:opacity-0 group-hover:opacity-100 transition">
+                <button type="button" data-action="edit" data-id="${task.id}" title="تعديل" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-surfaceDark text-xs">✏️</button>
+                <button type="button" data-action="delete" data-id="${task.id}" title="حذف" class="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs">🗑️</button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // 5. Partner Tasks (Read-Only)
+      document.getElementById('partner-col-name').textContent = partnerAcc.name;
+      const pTasks = partnerData.tasks || [];
+      const pDone = pTasks.filter(t => t.completed).length;
+      const pPct = pTasks.length > 0 ? Math.round((pDone / pTasks.length) * 100) : 0;
+      document.getElementById('partner-tasks-count').textContent = `${pDone} / ${pTasks.length} مهام منجزة`;
+      document.getElementById('partner-tasks-pct').textContent = `${pPct}%`;
+      document.getElementById('partner-tasks-bar').style.width = `${pPct}%`;
+
+      const pListEl = document.getElementById('partner-tasks-list');
+      if (pTasks.length === 0) {
+        pListEl.innerHTML = `<div class="text-center py-10 text-neutral-400 text-sm">لم يضف ${escapeHtml(partnerAcc.name)} مهاماً لليوم بعد.</div>`;
+      } else {
+        pListEl.innerHTML = pTasks.map(task => `
+          <div class="flex items-center gap-3 p-3 rounded-2xl border ${
+            task.completed
+              ? 'bg-antiqueGold/5 dark:bg-goldLight/10 border-antiqueGold/25 dark:border-goldLight/25'
+              : 'bg-alabaster/50 dark:bg-slateDark/50 border-warmBorder dark:border-borderDark'
+          }">
+            <span class="w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 text-xs ${
+              task.completed
+                ? 'bg-antiqueGold dark:bg-goldLight border-antiqueGold dark:border-goldLight text-white dark:text-slateDark'
+                : 'border-neutral-300 dark:border-neutral-600'
+            }">${task.completed ? '✓' : ''}</span>
+            <span class="text-sm flex-1 truncate ${task.completed ? 'line-through text-neutral-400 dark:text-neutral-500' : 'text-charcoal dark:text-offWhite'}">${escapeHtml(task.text)}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded-full ${
+              task.completed ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-neutral-200/60 dark:bg-neutral-800 text-neutral-500'
+            }">${task.completed ? 'تمت' : 'قيد الإنجاز'}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function getDayData(dayKey) {
+      if (dayKey === getTodayKey()) {
+        return {
+          user1: buildUserDaySummary('user1'),
+          user2: buildUserDaySummary('user2'),
+          isToday: true
+        };
+      }
+      if (calendarDoc[dayKey]) {
+        return { ...calendarDoc[dayKey], isToday: false };
+      }
+      return null;
+    }
+
+    function renderCalendar() {
+      document.getElementById('cal-month-label').textContent = `${ARABIC_MONTHS[calViewMonth]} ${calViewYear}`;
+      const gridEl = document.getElementById('calendar-grid');
+      const firstDay = new Date(calViewYear, calViewMonth, 1).getDay();
+      const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+      const todayKey = getTodayKey();
+
+      let html = '';
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="h-12 sm:h-14"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const data = getDayData(key);
+        const avgPct = data ? Math.round(((data.user1?.completionPct || 0) + (data.user2?.completionPct || 0)) / 2) : 0;
+
+        let bgCls = 'bg-alabaster dark:bg-slateDark text-charcoal dark:text-offWhite';
+        if (avgPct >= 90) bgCls = 'bg-emeraldPrimary dark:bg-emeraldLight text-white dark:text-slateDark font-bold';
+        else if (avgPct >= 50) bgCls = 'bg-emeraldPrimary/60 dark:bg-emeraldLight/60 text-white font-semibold';
+        else if (avgPct > 0) bgCls = 'bg-emeraldPrimary/20 dark:bg-emeraldLight/25 text-charcoal dark:text-offWhite font-medium';
+
+        const isSelected = key === selectedDayKey;
+        const isToday = key === todayKey;
+
+        html += `
+          <button type="button" data-cal-day="${key}"
+            class="h-12 sm:h-14 rounded-2xl flex flex-col items-center justify-center text-xs transition relative border ${bgCls} ${
+              isSelected ? 'ring-2 ring-antiqueGold dark:ring-goldLight border-transparent scale-[1.03]' : 'border-warmBorder/60 dark:border-borderDark/60 hover:opacity-90'
+            }">
+            <span>${d}</span>
+            ${avgPct > 0 ? `<span class="text-[10px] opacity-85">${avgPct}%</span>` : ''}
+            ${isToday ? `<span class="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-antiqueGold dark:bg-goldLight"></span>` : ''}
+          </button>`;
+      }
+      gridEl.innerHTML = html;
+
+      // Render Selected Day Details
+      const detailData = getDayData(selectedDayKey);
+      const [y, m, day] = selectedDayKey.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, day);
+      document.getElementById('cal-detail-title').textContent = selectedDayKey === todayKey ? 'إنجاز اليوم (مباشر)' : formatArabicFullDate(dateObj);
+      document.getElementById('cal-detail-subtitle').textContent = selectedDayKey;
+
+      const contentEl = document.getElementById('cal-detail-content');
+      if (!detailData) {
+        document.getElementById('cal-detail-badge').textContent = '0%';
+        contentEl.innerHTML = `<div class="text-center py-12 text-neutral-400 text-sm">لا توجد إنجازات مسجلة في هذا اليوم.</div>`;
+        return;
+      }
+
+      const combined = Math.round(((detailData.user1?.completionPct || 0) + (detailData.user2?.completionPct || 0)) / 2);
+      document.getElementById('cal-detail-badge').textContent = `${combined}%`;
+
+      const renderUserBox = (uKey, colorCls) => {
+        const u = detailData[uKey] || { completedTasks: [], totalTasks: 0, completionPct: 0, quranDone: false, adhkarMorningDone: false, adhkarEveningDone: false };
+        const name = appState.accounts[uKey]?.name || uKey;
+        const tasksHtml = u.completedTasks.length > 0
+          ? `<ul class="space-y-1.5 mt-2">${u.completedTasks.map(t => `<li class="text-xs flex items-center gap-1.5 text-charcoal dark:text-offWhite"><span class="text-emeraldPrimary dark:text-emeraldLight">✓</span><span>${escapeHtml(t)}</span></li>`).join('')}</ul>`
+          : `<p class="text-xs text-neutral-400 mt-2">لم تُنجز مهام دراسية</p>`;
+
+        return `
+          <div class="p-4 rounded-2xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-bold ${colorCls}">${escapeHtml(name)}</span>
+              <span class="text-xs font-bold">${u.completionPct}%</span>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap text-[11px] mb-2">
+              <span class="px-2 py-0.5 rounded-lg bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark">📖 القرآن: ${u.quranDone ? '✓' : '✗'}</span>
+              <span class="px-2 py-0.5 rounded-lg bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark">☀️ الصباح: ${u.adhkarMorningDone ? '✓' : '✗'}</span>
+              <span class="px-2 py-0.5 rounded-lg bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark">🌙 المساء: ${u.adhkarEveningDone ? '✓' : '✗'}</span>
+            </div>
+            <p class="text-[11px] font-semibold text-neutral-500">المهام المنجزة (${u.completedTasks.length}/${u.totalTasks}):</p>
+            ${tasksHtml}
+          </div>`;
+      };
+
+      contentEl.innerHTML = renderUserBox('user1', 'text-emeraldPrimary dark:text-emeraldLight') + renderUserBox('user2', 'text-antiqueGold dark:text-goldLight');
+    }
+
+    function renderQuran() {
+      const isAdmin = currentUserKey === 'user1';
+      const adminControls = document.getElementById('quran-admin-controls');
+      const deleteBtn = document.getElementById('quran-delete-btn');
+      const uploadLabel = document.getElementById('quran-upload-label');
+      const imgEl = document.getElementById('quran-img');
+      const emptyEl = document.getElementById('quran-empty-state');
+      const toolbar = document.getElementById('quran-toolbar');
+
+      // STRICT ADMIN-ONLY PERMISSION
+      adminControls.classList.toggle('hidden', !isAdmin);
+
+      if (quranDoc.imageDataUrl) {
+        imgEl.src = quranDoc.imageDataUrl;
+        imgEl.style.transform = `scale(${quranZoom})`;
+        imgEl.classList.remove('hidden');
+        emptyEl.classList.add('hidden');
+        toolbar.classList.remove('hidden');
+        if (isAdmin) {
+          deleteBtn.classList.remove('hidden');
+          uploadLabel.textContent = 'تغيير الصورة';
+        }
+        const t = quranDoc.uploadedAt ? new Date(quranDoc.uploadedAt).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }) : '';
+        document.getElementById('quran-meta-text').textContent = t ? `آخر تحديث للصفحة: ${t}` : 'صفحة اليوم جاهزة للقراءة';
+      } else {
+        imgEl.classList.add('hidden');
+        toolbar.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        if (isAdmin) {
+          deleteBtn.classList.add('hidden');
+          uploadLabel.textContent = 'رفع صورة الصفحة';
+          document.getElementById('quran-empty-desc').textContent = 'اضغط على زر "رفع صورة الصفحة" بالأعلى لاختيار صورة من جهازك ومشاركتها مع زميلك.';
+        } else {
+          document.getElementById('quran-empty-desc').textContent = `بانتظار قيام ${appState.accounts.user1.name} برفع صفحة القرآن المقررة لليوم.`;
+        }
+        document.getElementById('quran-meta-text').textContent = 'صفحة القرآن المقررة لليوم';
+      }
+
+      document.getElementById('quran-zoom-val').textContent = `${Math.round(quranZoom * 100)}%`;
+
+      // Completion Badges
+      const u1Done = !!appState.users.user1?.quranDone;
+      const u2Done = !!appState.users.user2?.quranDone;
+      document.getElementById('quran-u1-dot').className = `w-2 h-2 rounded-full ${u1Done ? 'bg-emerald-500' : 'bg-neutral-400'}`;
+      document.getElementById('quran-u1-status').textContent = `${appState.accounts.user1.name}: ${u1Done ? 'أتمّ القراءة ✓' : 'قيد الانتظار'}`;
+      document.getElementById('quran-u2-dot').className = `w-2 h-2 rounded-full ${u2Done ? 'bg-emerald-500' : 'bg-neutral-400'}`;
+      document.getElementById('quran-u2-status').textContent = `${appState.accounts.user2.name}: ${u2Done ? 'أتمّ القراءة ✓' : 'قيد الانتظار'}`;
+
+      const myDone = !!appState.users[currentUserKey]?.quranDone;
+      const btn = document.getElementById('quran-complete-btn');
+      document.getElementById('quran-complete-text').textContent = myDone ? '✓ أتممت القراءة اليوم' : 'أتممت القراءة';
+      btn.className = myDone
+        ? 'w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 border border-emerald-600/30 text-sm font-semibold transition flex items-center justify-center gap-2'
+        : 'w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emeraldPrimary hover:bg-[#175747] dark:bg-emeraldLight dark:hover:bg-[#30947b] text-white dark:text-slateDark text-sm font-semibold transition flex items-center justify-center gap-2';
+    }
+
+    function renderAdhkar(myData) {
+      const u1 = appState.users.user1 || createDefaultUserState();
+      const u2 = appState.users.user2 || createDefaultUserState();
+      document.getElementById('adhkar-u1-badges').textContent = `${appState.accounts.user1.name}: ☀️ ${u1.adhkarMorningDone ? 'تم ✓' : '—'} • 🌙 ${u1.adhkarEveningDone ? 'تم ✓' : '—'}`;
+      document.getElementById('adhkar-u2-badges').textContent = `${appState.accounts.user2.name}: ☀️ ${u2.adhkarMorningDone ? 'تم ✓' : '—'} • 🌙 ${u2.adhkarEveningDone ? 'تم ✓' : '—'}`;
+
+      const activeCls = 'px-4 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-surfaceDark text-emeraldPrimary dark:text-emeraldLight shadow-xs';
+      const inactiveCls = 'px-4 py-1.5 rounded-lg text-xs font-semibold transition text-neutral-500 hover:text-charcoal dark:hover:text-offWhite';
+      document.getElementById('tab-morning').className = activeAdhkarTab === 'morning' ? activeCls : inactiveCls;
+      document.getElementById('tab-evening').className = activeAdhkarTab === 'evening' ? activeCls : inactiveCls;
+
+      const items = ADHKAR_DATA[activeAdhkarTab];
+      const countsKey = activeAdhkarTab === 'morning' ? 'morningCounts' : 'eveningCounts';
+      const counts = myData[countsKey] || createInitialCounts(activeAdhkarTab);
+
+      let totalRequired = 0;
+      let totalDone = 0;
+      items.forEach(item => {
+        const rem = counts[item.id] ?? item.count;
+        totalRequired += item.count;
+        totalDone += Math.max(0, item.count - rem);
+      });
+      const pct = totalRequired > 0 ? Math.round((totalDone / totalRequired) * 100) : 0;
+      document.getElementById('adhkar-progress-text').textContent = `التقدم: ${pct}% (${totalDone} / ${totalRequired})`;
+      document.getElementById('adhkar-progress-bar').style.width = `${pct}%`;
+
+      document.getElementById('adhkar-list').innerHTML = items.map(item => {
+        const rem = counts[item.id] ?? item.count;
+        const done = rem <= 0;
+        return `
+          <button type="button" data-dhikr-id="${item.id}"
+            class="w-full text-right p-4 rounded-2xl border transition flex items-center justify-between gap-4 ${
+              done
+                ? 'bg-emeraldPrimary/10 dark:bg-emeraldLight/15 border-emeraldPrimary/30 dark:border-emeraldLight/35'
+                : 'bg-alabaster/70 dark:bg-slateDark/70 border-warmBorder dark:border-borderDark hover:border-emeraldPrimary/50'
+            }">
+            <p class="font-amiri text-lg leading-relaxed ${done ? 'text-neutral-500 dark:text-neutral-400' : 'text-charcoal dark:text-offWhite'}">${item.text}</p>
+            <span class="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold ${
+              done
+                ? 'bg-emeraldPrimary dark:bg-emeraldLight text-white dark:text-slateDark'
+                : 'bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark text-emeraldPrimary dark:text-emeraldLight'
+            }">${done ? '✓' : rem}</span>
+          </button>`;
+      }).join('');
+    }
+
+    function renderSettings() {
+      document.getElementById('settings-sound-btn').textContent = soundEnabled ? '🔔 مفعّل' : '🔕 مكتوم';
+      updateSyncUI(isFirebaseOnline);
+
+      const isAdmin = currentUserKey === 'user1';
+      document.getElementById('admin-accounts-panel').classList.toggle('hidden', !isAdmin);
+      document.getElementById('partner-account-panel').classList.toggle('hidden', isAdmin);
+
+      if (isAdmin) {
+        document.getElementById('admin-u1-name').value = appState.accounts.user1.name;
+        document.getElementById('admin-u1-username').value = appState.accounts.user1.username;
+        document.getElementById('admin-u1-password').value = appState.accounts.user1.password;
+        document.getElementById('admin-u2-name').value = appState.accounts.user2.name;
+        document.getElementById('admin-u2-username').value = appState.accounts.user2.username;
+        document.getElementById('admin-u2-password').value = appState.accounts.user2.password;
+      } else {
+        document.getElementById('partner-readonly-username').value = appState.accounts.user2.username;
+        document.getElementById('partner-edit-name').value = appState.accounts.user2.name;
+      }
+    }
+
+    // ==================== EVENT LISTENERS ====================
+
+    // Login Form
+    document.getElementById('toggle-password-vis').addEventListener('click', () => {
+      const inp = document.getElementById('login-password');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const u = document.getElementById('login-username').value.trim();
+      const p = document.getElementById('login-password').value.trim();
+      const remember = document.getElementById('remember-me').checked;
+      const errEl = document.getElementById('login-error');
+
+      let matchedKey = null;
+      if (u === appState.accounts.user1.username && p === appState.accounts.user1.password) matchedKey = 'user1';
+      else if (u === appState.accounts.user2.username && p === appState.accounts.user2.password) matchedKey = 'user2';
+
+      if (matchedKey) {
+        errEl.classList.add('hidden');
+        if (remember) localStorage.setItem('dirasa_remembered_user', matchedKey);
+        else localStorage.removeItem('dirasa_remembered_user');
+        enterApp(matchedKey);
+      } else {
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      localStorage.removeItem('dirasa_remembered_user');
+      currentUserKey = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-password').value = '';
+    });
+
+    // Sidebar Navigation & Mobile Drawer
+    document.getElementById('sidebar-nav').addEventListener('click', (e) => {
+      const btn = e.target.closest('.nav-btn');
+      if (btn) switchSection(btn.dataset.section);
+    });
+    document.getElementById('open-mobile-sidebar').addEventListener('click', openMobileSidebar);
+    document.getElementById('close-mobile-sidebar').addEventListener('click', closeMobileSidebar);
+    document.getElementById('mobile-sidebar-backdrop').addEventListener('click', closeMobileSidebar);
+
+    // Quick Worship Navigation from Dashboard
+    document.querySelectorAll('[data-goto]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.adhkarTab) activeAdhkarTab = btn.dataset.adhkarTab;
+        switchSection(btn.dataset.goto);
+      });
+    });
+
+    // Theme & Sound Toggles
+    document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
+    document.getElementById('login-theme-toggle').addEventListener('click', toggleTheme);
+    document.getElementById('settings-theme-btn').addEventListener('click', toggleTheme);
+    document.getElementById('settings-sound-btn').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem('dirasa_sound', soundEnabled ? 'on' : 'off');
+      renderSettings();
+    });
+
+    // Live Session Status Change
+    document.getElementById('my-status-select').addEventListener('change', (e) => {
+      if (!currentUserKey) return;
+      const updated = structuredClone(appState);
+      updated.users[currentUserKey].status = e.target.value;
+      persistDoc('state', updated);
+    });
+
+    // Shared Note Modal
+    const noteModal = document.getElementById('note-modal');
+    document.getElementById('edit-note-btn').addEventListener('click', () => {
+      document.getElementById('note-modal-input').value = appState.sharedNote?.text || '';
+      noteModal.classList.remove('hidden');
+    });
+    document.getElementById('cancel-note-modal').addEventListener('click', () => noteModal.classList.add('hidden'));
+    document.getElementById('save-note-modal').addEventListener('click', () => {
+      const text = document.getElementById('note-modal-input').value.trim();
+      if (!text || !currentUserKey) return;
+      const updated = structuredClone(appState);
+      updated.sharedNote = {
+        text,
+        authorName: appState.accounts[currentUserKey].name,
+        updatedAt: Date.now()
+      };
+      persistDoc('state', updated);
+      noteModal.classList.add('hidden');
+      showToast('info', '✨', 'تم تحديث ملاحظة اليوم بنجاح');
+    });
+
+    // Add Task
+    document.getElementById('add-task-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!currentUserKey) return;
+      const input = document.getElementById('new-task-input');
+      const text = input.value.trim();
+      if (!text) return;
+      const updated = structuredClone(appState);
+      updated.users[currentUserKey].tasks.unshift({
+        id: 't_' + Date.now(),
+        text,
+        completed: false
+      });
+      input.value = '';
+      persistDoc('state', updated);
+    });
+
+    // Task Actions (Toggle, Edit, Delete)
+    document.getElementById('my-tasks-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn || !currentUserKey) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const updated = structuredClone(appState);
+      const tasks = updated.users[currentUserKey].tasks;
+
+      if (action === 'toggle') {
+        const task = tasks.find(t => t.id === id);
+        if (task) {
+          task.completed = !task.completed;
+          persistDoc('state', updated);
+          if (task.completed) {
+            const allDone = tasks.length > 0 && tasks.every(t => t.completed);
+            if (allDone) {
+              playChime('celebrate');
+              triggerConfetti();
+              showToast('celebration', '🎉');
+            } else {
+              playChime('soft');
+              showToast('task', '🌿');
+            }
+          }
+        }
+      } else if (action === 'delete') {
+        updated.users[currentUserKey].tasks = tasks.filter(t => t.id !== id);
+        persistDoc('state', updated);
+      } else if (action === 'edit') {
+        editingTaskId = id;
+        renderAll();
+        const inp = document.getElementById(`edit-input-${id}`);
+        if (inp) inp.focus();
+      } else if (action === 'save-edit') {
+        const inp = document.getElementById(`edit-input-${id}`);
+        const val = inp ? inp.value.trim() : '';
+        if (val) {
+          const task = tasks.find(t => t.id === id);
+          if (task) task.text = val;
+          editingTaskId = null;
+          persistDoc('state', updated);
+        }
+      } else if (action === 'cancel-edit') {
+        editingTaskId = null;
+        renderAll();
+      }
+    });
+
+    // Manual "New Day" Modal (Snapshots & clears ONLY current user)
+    const newDayModal = document.getElementById('new-day-modal');
+    document.getElementById('new-day-btn').addEventListener('click', () => newDayModal.classList.remove('hidden'));
+    document.getElementById('cancel-new-day').addEventListener('click', () => newDayModal.classList.add('hidden'));
+    document.getElementById('confirm-new-day').addEventListener('click', () => {
+      if (!currentUserKey) return;
+      const todayKey = getTodayKey();
+      const mySummary = buildUserDaySummary(currentUserKey);
+
+      // Snapshot current user's day into calendar archive
+      const updatedCal = structuredClone(calendarDoc);
+      if (!updatedCal[todayKey]) {
+        updatedCal[todayKey] = {
+          user1: buildUserDaySummary('user1'),
+          user2: buildUserDaySummary('user2')
+        };
+      }
+      updatedCal[todayKey][currentUserKey] = mySummary;
+
+      // Update streak & clear ONLY current user's tasks
+      const updatedState = structuredClone(appState);
+      const me = updatedState.users[currentUserKey];
+      const earned = mySummary.completedTasks.length > 0 || mySummary.quranDone || mySummary.adhkarMorningDone || mySummary.adhkarEveningDone;
+      if (earned) me.streak = (me.streak || 0) + 1;
+      me.tasks = [];
+
+      persistDoc('calendar', updatedCal);
+      persistDoc('state', updatedState);
+      newDayModal.classList.add('hidden');
+      playChime('soft');
+      showToast('task', '🌅', 'تم حفظ إنجازك في الرزمانة وبدء يوم جديد بنشاط!');
+    });
+
+    // Calendar Navigation & Day Click
+    document.getElementById('cal-prev-month').addEventListener('click', () => {
+      calViewMonth--;
+      if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
+      renderCalendar();
+    });
+    document.getElementById('cal-next-month').addEventListener('click', () => {
+      calViewMonth++;
+      if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
+      renderCalendar();
+    });
+    document.getElementById('calendar-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-cal-day]');
+      if (!btn) return;
+      selectedDayKey = btn.dataset.calDay;
+      renderCalendar();
+    });
+
+    // Quran Upload (ADMIN-ONLY) + Compression
+    document.getElementById('quran-file-input').addEventListener('change', (e) => {
+      if (currentUserKey !== 'user1') return;
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 1100;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          let quality = 0.80;
+          let dataUrl = canvas.toDataURL('image/jpeg', quality);
+          while (dataUrl.length > 450000 && quality > 0.35) {
+            quality -= 0.1;
+            dataUrl = canvas.toDataURL('image/jpeg', quality);
+          }
+
+          // Save Quran image & reset quranDone for BOTH users
+          persistDoc('quran', {
+            imageDataUrl: dataUrl,
+            uploadedAt: Date.now(),
+            pageLabel: file.name
+          });
+          const updatedState = structuredClone(appState);
+          updatedState.users.user1.quranDone = false;
+          updatedState.users.user2.quranDone = false;
+          persistDoc('state', updatedState);
+          quranZoom = 1;
+          showToast('info', '📖', 'تم رفع صفحة القرآن وتحديثها عند زميلك بنجاح');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+
+    // Quran Delete (ADMIN-ONLY)
+    document.getElementById('quran-delete-btn').addEventListener('click', () => {
+      if (currentUserKey !== 'user1') return;
+      persistDoc('quran', structuredClone(DEFAULT_QURAN_DOC));
+      showToast('info', '🗑️', 'تم حذف صفحة القرآن');
+    });
+
+    // Quran Zoom & Fullscreen
+    document.getElementById('quran-zoom-in').addEventListener('click', () => {
+      quranZoom = Math.min(2.2, +(quranZoom + 0.2).toFixed(2));
+      renderQuran();
+    });
+    document.getElementById('quran-zoom-out').addEventListener('click', () => {
+      quranZoom = Math.max(0.6, +(quranZoom - 0.2).toFixed(2));
+      renderQuran();
+    });
+    document.getElementById('quran-zoom-reset').addEventListener('click', () => {
+      quranZoom = 1;
+      renderQuran();
+    });
+
+    const fsModal = document.getElementById('quran-fullscreen-modal');
+    const fsImg = document.getElementById('fs-quran-img');
+    document.getElementById('quran-fullscreen-btn').addEventListener('click', () => {
+      if (!quranDoc.imageDataUrl) return;
+      fsZoom = 1;
+      fsImg.src = quranDoc.imageDataUrl;
+      fsImg.style.transform = 'scale(1)';
+      document.getElementById('fs-zoom-val').textContent = '100%';
+      fsModal.classList.remove('hidden');
+    });
+    document.getElementById('close-quran-fs').addEventListener('click', () => fsModal.classList.add('hidden'));
+    document.getElementById('fs-zoom-in').addEventListener('click', () => {
+      fsZoom = Math.min(2.5, +(fsZoom + 0.25).toFixed(2));
+      fsImg.style.transform = `scale(${fsZoom})`;
+      document.getElementById('fs-zoom-val').textContent = `${Math.round(fsZoom * 100)}%`;
+    });
+    document.getElementById('fs-zoom-out').addEventListener('click', () => {
+      fsZoom = Math.max(0.75, +(fsZoom - 0.25).toFixed(2));
+      fsImg.style.transform = `scale(${fsZoom})`;
+      document.getElementById('fs-zoom-val').textContent = `${Math.round(fsZoom * 100)}%`;
+    });
+
+    // Quran Complete Toggle
+    document.getElementById('quran-complete-btn').addEventListener('click', () => {
+      if (!currentUserKey) return;
+      const updated = structuredClone(appState);
+      const next = !updated.users[currentUserKey].quranDone;
+      updated.users[currentUserKey].quranDone = next;
+      persistDoc('state', updated);
+      if (next) {
+        playChime('soft');
+        showToast('quran', '📖');
+      }
+    });
+
+    // Adhkar Tabs & Interactive Counters
+    document.getElementById('tab-morning').addEventListener('click', () => { activeAdhkarTab = 'morning'; renderAll(); });
+    document.getElementById('tab-evening').addEventListener('click', () => { activeAdhkarTab = 'evening'; renderAll(); });
+
+    document.getElementById('adhkar-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-dhikr-id]');
+      if (!btn || !currentUserKey) return;
+      const id = btn.dataset.dhikrId;
+      const updated = structuredClone(appState);
+      const countsKey = activeAdhkarTab === 'morning' ? 'morningCounts' : 'eveningCounts';
+      const doneKey = activeAdhkarTab === 'morning' ? 'adhkarMorningDone' : 'adhkarEveningDone';
+      if (!updated.users[currentUserKey][countsKey]) {
+        updated.users[currentUserKey][countsKey] = createInitialCounts(activeAdhkarTab);
+      }
+      const counts = updated.users[currentUserKey][countsKey];
+      if ((counts[id] ?? 1) > 0) {
+        counts[id] = (counts[id] ?? 1) - 1;
+        const allDone = ADHKAR_DATA[activeAdhkarTab].every(item => (counts[item.id] ?? item.count) <= 0);
+        if (allDone && !updated.users[currentUserKey][doneKey]) {
+          updated.users[currentUserKey][doneKey] = true;
+          playChime('soft');
+          showToast('adhkar', '🤲');
+        }
+        persistDoc('state', updated);
+      }
+    });
+
+    document.getElementById('adhkar-complete-all').addEventListener('click', () => {
+      if (!currentUserKey) return;
+      const updated = structuredClone(appState);
+      const countsKey = activeAdhkarTab === 'morning' ? 'morningCounts' : 'eveningCounts';
+      const doneKey = activeAdhkarTab === 'morning' ? 'adhkarMorningDone' : 'adhkarEveningDone';
+      const counts = {};
+      ADHKAR_DATA[activeAdhkarTab].forEach(item => { counts[item.id] = 0; });
+      updated.users[currentUserKey][countsKey] = counts;
+      updated.users[currentUserKey][doneKey] = true;
+      persistDoc('state', updated);
+      playChime('soft');
+      showToast('adhkar', '🤲');
+    });
+
+    document.getElementById('adhkar-reset-btn').addEventListener('click', () => {
+      if (!currentUserKey) return;
+      const updated = structuredClone(appState);
+      const countsKey = activeAdhkarTab === 'morning' ? 'morningCounts' : 'eveningCounts';
+      const doneKey = activeAdhkarTab === 'morning' ? 'adhkarMorningDone' : 'adhkarEveningDone';
+      updated.users[currentUserKey][countsKey] = createInitialCounts(activeAdhkarTab);
+      updated.users[currentUserKey][doneKey] = false;
+      persistDoc('state', updated);
+    });
+
+    // Admin Account Management Save
+    document.getElementById('admin-accounts-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (currentUserKey !== 'user1') return;
+      const updated = structuredClone(appState);
+      updated.accounts.user1 = {
+        name: document.getElementById('admin-u1-name').value.trim(),
+        username: document.getElementById('admin-u1-username').value.trim(),
+        password: document.getElementById('admin-u1-password').value.trim()
+      };
+      updated.accounts.user2 = {
+        name: document.getElementById('admin-u2-name').value.trim(),
+        username: document.getElementById('admin-u2-username').value.trim(),
+        password: document.getElementById('admin-u2-password').value.trim()
+      };
+      persistDoc('state', updated);
+      playChime('soft');
+      showToast('info', '🔐', 'تم حفظ بيانات الحسابين أونلاين بنجاح');
+    });
+
+    // Partner Display Name Save
+    document.getElementById('partner-name-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (currentUserKey !== 'user2') return;
+      const updated = structuredClone(appState);
+      updated.accounts.user2.name = document.getElementById('partner-edit-name').value.trim();
+      persistDoc('state', updated);
+      showToast('info', '✓', 'تم تحديث اسمك الظاهر بنجاح');
+    });
+
+    // ==================== BOOT ====================
+    applySavedTheme();
+    initFirebaseOrLocal();
+  </script>
+</body>
+</html>
