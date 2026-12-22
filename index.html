@@ -453,7 +453,7 @@
                     <span>📅</span>
                     <span>رزمانة الإنجاز الشهرية</span>
                   </h2>
-                  <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">يمكنك استعراض أي يوم وتعديل مهامك المحفوظة فيه أو إرجاعها للوحة الدراسة</p>
+                  <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">يُحفظ إنجاز كل يوم تلقائياً الساعة 12 منتصف الليل، ويمكنك تعديل مهامك أو إرجاعها في أي وقت</p>
                 </div>
                 <div class="flex items-center gap-2">
                   <button id="cal-prev-month" type="button" class="w-8 h-8 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark hover:border-emeraldPrimary transition flex items-center justify-center text-xs">◀</button>
@@ -933,6 +933,7 @@
     let firebaseUser = null;
     let isFirebaseOnline = false;
     let useCanvasPath = false;
+    let isRollingOver = false;
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'dirasa-app';
 
     let appState = createDefaultStateDoc();
@@ -1026,7 +1027,7 @@
         isFirebaseOnline = false;
         loadLocalFallback();
         updateSyncUI(false);
-        checkAutoDailyRollover();
+        await checkAutoDailyRollover(false);
         tryAutoLogin();
         return;
       }
@@ -1067,6 +1068,7 @@
         // Real-time listener with error callback
         let firstLoadDone = false;
         onSnapshot(getColRef(), (snapshot) => {
+          const prevDayKey = appState.currentDayKey;
           snapshot.forEach((docSnap) => {
             if (docSnap.id === 'state') {
               appState = { ...createDefaultStateDoc(), ...docSnap.data() };
@@ -1077,9 +1079,19 @@
             }
           });
 
+          // إذا قام زميلك بتجديد اليوم عند منتصف الليل، نحدّث اليوم المحدد في الرزمانة تلقائياً
+          if (firstLoadDone && prevDayKey && appState.currentDayKey && appState.currentDayKey > prevDayKey) {
+            if (!calEditDraft && selectedDayKey === prevDayKey) {
+              selectedDayKey = appState.currentDayKey;
+              const [ny, nm] = selectedDayKey.split('-').map(Number);
+              calViewYear = ny;
+              calViewMonth = nm - 1;
+            }
+          }
+
           if (!firstLoadDone) {
             firstLoadDone = true;
-            checkAutoDailyRollover();
+            checkAutoDailyRollover(false);
             tryAutoLogin();
           }
           renderAll();
@@ -1093,7 +1105,7 @@
         isFirebaseOnline = false;
         loadLocalFallback();
         updateSyncUI(false);
-        checkAutoDailyRollover();
+        await checkAutoDailyRollover(false);
         tryAutoLogin();
       }
     }
@@ -1125,7 +1137,7 @@
       }
     }
 
-    // ==================== AUTOMATIC DAILY ROLLOVER & ARCHIVING ====================
+    // ==================== AUTOMATIC MIDNIGHT ROLLOVER & ARCHIVING ====================
     function normalizeDayTasks(uSummary) {
       if (!uSummary) return [];
       if (Array.isArray(uSummary.tasks)) {
@@ -1135,7 +1147,6 @@
           completed: !!t.completed
         }));
       }
-      // التوافق مع الأيام المحفوظة سابقاً التي احتوت فقط على قائمة النصوص المنجزة
       return (uSummary.completedTasks || []).map((text, idx) => ({
         id: `ct_old_${idx}_${Date.now()}`,
         text: String(text),
@@ -1199,55 +1210,122 @@
       };
     }
 
-    function checkAutoDailyRollover() {
+    async function checkAutoDailyRollover(isLiveTrigger = false) {
       const todayKey = getTodayKey();
       const storedKey = appState.currentDayKey;
-      if (!storedKey || todayKey <= storedKey) return;
+      if (isRollingOver || !storedKey || todayKey <= storedKey) return;
 
-      // Archive previous day for BOTH user1 and user2 (merging with any manual "New Day" snapshot)
-      const updatedCalendar = structuredClone(calendarDoc);
-      if (!updatedCalendar[storedKey]) updatedCalendar[storedKey] = {};
-
-      const updatedState = structuredClone(appState);
-      ['user1', 'user2'].forEach(uKey => {
-        const u = updatedState.users[uKey];
-        const liveSummary = buildUserDaySummary(uKey);
-        const existing = updatedCalendar[storedKey][uKey];
-
-        if (existing) {
-          if (liveSummary.totalTasks > 0 || liveSummary.quranDone || liveSummary.adhkarMorningDone || liveSummary.adhkarEveningDone) {
-            const mergedMap = new Map(normalizeDayTasks(existing).map(t => [t.id, t]));
-            liveSummary.tasks.forEach(t => mergedMap.set(t.id, t));
-            updatedCalendar[storedKey][uKey] = computeDaySummaryFromEdit({
-              tasks: Array.from(mergedMap.values()),
-              quranDone: existing.quranDone || liveSummary.quranDone,
-              adhkarMorningDone: existing.adhkarMorningDone || liveSummary.adhkarMorningDone,
-              adhkarEveningDone: existing.adhkarEveningDone || liveSummary.adhkarEveningDone
-            });
+      isRollingOver = true;
+      try {
+        // التحقق من آخر حالة في Firebase أولاً لمنع التضارب إذا كان الجهازان مفتوحين الساعة 12:00 ص
+        if (isFirebaseOnline && db && firebaseUser) {
+          const [latestStateSnap, latestCalSnap] = await Promise.all([
+            getDoc(getDocRef('state')),
+            getDoc(getDocRef('calendar'))
+          ]);
+          if (latestStateSnap.exists()) {
+            const latestState = { ...createDefaultStateDoc(), ...latestStateSnap.data() };
+            if (latestState.currentDayKey && todayKey <= latestState.currentDayKey) {
+              appState = latestState;
+              if (latestCalSnap.exists()) calendarDoc = latestCalSnap.data() || {};
+              if (!calEditDraft && selectedDayKey === storedKey) {
+                selectedDayKey = todayKey;
+              }
+              renderAll();
+              return;
+            }
+            appState = latestState;
           }
-        } else {
-          updatedCalendar[storedKey][uKey] = { ...liveSummary, archived: true };
+          if (latestCalSnap.exists()) {
+            calendarDoc = latestCalSnap.data() || {};
+          }
         }
 
-        const summary = updatedCalendar[storedKey][uKey];
-        const earnedDay = summary.completedTasks.length > 0 || summary.quranDone || summary.adhkarMorningDone || summary.adhkarEveningDone;
-        if (earnedDay && u.lastStreakDayKey !== storedKey) {
-          u.streak = (u.streak || 0) + 1;
-          u.lastStreakDayKey = storedKey;
+        const archiveKey = appState.currentDayKey;
+        if (!archiveKey || todayKey <= archiveKey) return;
+
+        // 1. حفظ كامل مهام وعبادات اليوم المنتهي للحسابين داخل الرزمانة
+        const updatedCalendar = structuredClone(calendarDoc);
+        if (!updatedCalendar[archiveKey]) updatedCalendar[archiveKey] = {};
+
+        const updatedState = structuredClone(appState);
+        ['user1', 'user2'].forEach(uKey => {
+          const u = updatedState.users[uKey] || createDefaultUserState();
+          updatedState.users[uKey] = u;
+          const liveSummary = buildUserDaySummary(uKey);
+          const existing = updatedCalendar[archiveKey][uKey];
+
+          if (existing) {
+            if (liveSummary.totalTasks > 0 || liveSummary.quranDone || liveSummary.adhkarMorningDone || liveSummary.adhkarEveningDone) {
+              const mergedMap = new Map(normalizeDayTasks(existing).map(t => [t.id, t]));
+              liveSummary.tasks.forEach(t => mergedMap.set(t.id, t));
+              updatedCalendar[archiveKey][uKey] = computeDaySummaryFromEdit({
+                tasks: Array.from(mergedMap.values()),
+                quranDone: existing.quranDone || liveSummary.quranDone,
+                adhkarMorningDone: existing.adhkarMorningDone || liveSummary.adhkarMorningDone,
+                adhkarEveningDone: existing.adhkarEveningDone || liveSummary.adhkarEveningDone
+              });
+            }
+          } else {
+            updatedCalendar[archiveKey][uKey] = { ...liveSummary, archived: true };
+          }
+
+          const summary = updatedCalendar[archiveKey][uKey];
+          const earnedDay = summary.completedTasks.length > 0 || summary.quranDone || summary.adhkarMorningDone || summary.adhkarEveningDone;
+          if (earnedDay && u.lastStreakDayKey !== archiveKey) {
+            u.streak = (u.streak || 0) + 1;
+            u.lastStreakDayKey = archiveKey;
+          }
+
+          // 2. تصفير كامل لليوم الجديد: مهام فاضية + تصفير القرآن والأذكار وعداداتها
+          u.tasks = [];
+          u.quranDone = false;
+          u.adhkarMorningDone = false;
+          u.adhkarEveningDone = false;
+          u.morningCounts = createInitialCounts('morning');
+          u.eveningCounts = createInitialCounts('evening');
+        });
+
+        updatedState.currentDayKey = todayKey;
+
+        // تحديث اليوم المحدد في الرزمانة إلى اليوم الجديد
+        if (!calEditDraft && selectedDayKey === archiveKey) {
+          selectedDayKey = todayKey;
+          const [ny, nm] = todayKey.split('-').map(Number);
+          calViewYear = ny;
+          calViewMonth = nm - 1;
         }
 
-        // Keep uncompleted tasks, clear completed tasks
-        u.tasks = (u.tasks || []).filter(t => !t.completed);
-        u.quranDone = false;
-        u.adhkarMorningDone = false;
-        u.adhkarEveningDone = false;
-        u.morningCounts = createInitialCounts('morning');
-        u.eveningCounts = createInitialCounts('evening');
+        // حفظ الرزمانة أولاً ثم الحالة الجديدة
+        await persistDoc('calendar', updatedCalendar);
+        await persistDoc('state', updatedState);
+
+        if (isLiveTrigger && currentUserKey) {
+          playChime('soft');
+          showToast('info', '🌙', 'بدأ يوم جديد! تم حفظ مهام الأمس في الرزمانة وتجديد يومك تلقائياً.');
+        }
+      } catch (err) {
+        console.error('Auto daily rollover error:', err);
+      } finally {
+        isRollingOver = false;
+      }
+    }
+
+    function startMidnightWatcher() {
+      // فحص تلقائي كل 20 ثانية لاكتشاف الساعة 12:00 منتصف الليل فوراً بدون الحاجة لتحديث الصفحة
+      setInterval(() => {
+        checkAutoDailyRollover(true);
+      }, 20000);
+
+      // فحص فوري عند العودة إلى التبويب أو فتح شاشة الموبايل بعد منتصف الليل
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          checkAutoDailyRollover(true);
+        }
       });
-
-      updatedState.currentDayKey = todayKey;
-      persistDoc('calendar', updatedCalendar);
-      persistDoc('state', updatedState);
+      window.addEventListener('focus', () => {
+        checkAutoDailyRollover(true);
+      });
     }
 
     // ==================== THEME, SOUND, TOAST & CONFETTI ====================
@@ -2072,7 +2150,6 @@
       const hasNewData = mySummary.totalTasks > 0 || mySummary.quranDone || mySummary.adhkarMorningDone || mySummary.adhkarEveningDone;
 
       if (existing && hasNewData) {
-        // دمج المهام الجديدة مع المحفوظة سابقاً في نفس اليوم بدون فقدان شيء
         const mergedMap = new Map(normalizeDayTasks(existing).map(t => [t.id, t]));
         mySummary.tasks.forEach(t => mergedMap.set(t.id, t));
         updatedCal[todayKey][currentUserKey] = computeDaySummaryFromEdit({
@@ -2201,7 +2278,6 @@
         addTaskToCalDraft();
       } else if (action === 'save-edit') {
         if (!calEditDraft) return;
-        // لو المستخدم كتب مهمة في حقل الإضافة وضغط حفظ مباشرة، نضيفها تلقائياً
         const pendingText = (calEditDraft.newTaskText || '').trim();
         if (pendingText) {
           calEditDraft.tasks.unshift({
@@ -2246,7 +2322,6 @@
         const toAdd = restoredTasks.filter(t => !existingIds.has(t.id));
         me.tasks = [...toAdd, ...(me.tasks || [])];
 
-        // إذا كان اليوم المسترجع هو اليوم الحالي المحفوظ، نعيده للوضع المباشر ليتزامن مع التعديلات
         if (selectedDayKey === getTodayKey() && calendarDoc[selectedDayKey]?.[currentUserKey]) {
           me.quranDone = me.quranDone || !!myDay.quranDone;
           me.adhkarMorningDone = me.adhkarMorningDone || !!myDay.adhkarMorningDone;
@@ -2451,6 +2526,7 @@
     // ==================== BOOT ====================
     applySavedTheme();
     initFirebaseOrLocal();
+    startMidnightWatcher();
   </script>
 </body>
 </html>
