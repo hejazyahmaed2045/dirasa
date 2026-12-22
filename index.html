@@ -453,7 +453,7 @@
                     <span>📅</span>
                     <span>رزمانة الإنجاز الشهرية</span>
                   </h2>
-                  <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">يُحفظ إنجاز كل يوم تلقائياً عند دخول اليوم التالي</p>
+                  <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">يمكنك استعراض أي يوم وتعديل مهامك المحفوظة فيه أو إرجاعها للوحة الدراسة</p>
                 </div>
                 <div class="flex items-center gap-2">
                   <button id="cal-prev-month" type="button" class="w-8 h-8 rounded-xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark hover:border-emeraldPrimary transition flex items-center justify-center text-xs">◀</button>
@@ -752,7 +752,7 @@
       <div class="w-12 h-12 rounded-2xl bg-antiqueGold/15 text-2xl flex items-center justify-center mb-4">🌅</div>
       <h3 class="text-lg font-bold mb-2">بدء يوم دراسي جديد؟</h3>
       <p class="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed mb-5">
-        سيتم حفظ إنجازك الحالي في <strong>رزمانة الإنجاز</strong>، وتحديث عداد الاستمرارية، ثم تصفير <strong>مهامك أنت فقط</strong> دون المساس بمهام زميلك.
+        سيتم حفظ إنجازك ومهامك الحالية في <strong>رزمانة الإنجاز</strong> (ويمكنك الرجوع إليها وتعديلها في أي وقت)، ثم تصفير <strong>مهامك أنت فقط</strong> دون المساس بمهام زميلك.
       </p>
       <div class="flex items-center justify-end gap-2">
         <button id="cancel-new-day" type="button" class="px-4 py-2 rounded-xl border border-warmBorder dark:border-borderDark text-xs font-medium">إلغاء</button>
@@ -804,15 +804,15 @@
     // =========================================================================
     // [2] إعدادات Firebase للمزامنة أونلاين — الصق بيانات مشروعك من Firebase هنا
     // =========================================================================
-const MANUAL_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyAIOXloKp8CaKaTwz7nDCfIiD4uMgtOhyE",
-  authDomain: "dirasa-ebf61.firebaseapp.com",
-  projectId: "dirasa-ebf61",
-  storageBucket: "dirasa-ebf61.firebasestorage.app",
-  messagingSenderId: "415803487486",
-  appId: "1:415803487486:web:694ac392bbfde1fb9b21af",
-  measurementId: "G-GEVT6J1LB0"
-};
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAIOXloKp8CaKaTwz7nDCfIiD4uMgtOhyE",
+      authDomain: "dirasa-ebf61.firebaseapp.com",
+      projectId: "dirasa-ebf61",
+      storageBucket: "dirasa-ebf61.firebasestorage.app",
+      messagingSenderId: "415803487486",
+      appId: "1:415803487486:web:694ac392bbfde1fb9b21af",
+      measurementId: "G-GEVT6J1LB0"
+    };
 
     // ==================== CONSTANTS & CONTENT ====================
     const ARABIC_MONTHS = [
@@ -896,6 +896,7 @@ const MANUAL_FIREBASE_CONFIG = {
         tasks: [],
         status: 'studying',
         streak: 0,
+        lastStreakDayKey: '',
         quranDone: false,
         adhkarMorningDone: false,
         adhkarEveningDone: false,
@@ -947,11 +948,12 @@ const MANUAL_FIREBASE_CONFIG = {
     let fsZoom = 1;
     let toastTimer = null;
 
-    // Calendar UI State
+    // Calendar UI & Edit State
     const nowDate = new Date();
     let calViewYear = nowDate.getFullYear();
     let calViewMonth = nowDate.getMonth();
     let selectedDayKey = getTodayKey();
+    let calEditDraft = null; // { dayKey, tasks: [{id, text, completed}], quranDone, adhkarMorningDone, adhkarEveningDone, newTaskText }
 
     // ==================== STORAGE & HYBRID FIREBASE ====================
     function getDocRef(docName) {
@@ -1124,9 +1126,61 @@ const MANUAL_FIREBASE_CONFIG = {
     }
 
     // ==================== AUTOMATIC DAILY ROLLOVER & ARCHIVING ====================
+    function normalizeDayTasks(uSummary) {
+      if (!uSummary) return [];
+      if (Array.isArray(uSummary.tasks)) {
+        return uSummary.tasks.map((t, idx) => ({
+          id: t.id || `ct_${Date.now()}_${idx}`,
+          text: String(t.text || ''),
+          completed: !!t.completed
+        }));
+      }
+      // التوافق مع الأيام المحفوظة سابقاً التي احتوت فقط على قائمة النصوص المنجزة
+      return (uSummary.completedTasks || []).map((text, idx) => ({
+        id: `ct_old_${idx}_${Date.now()}`,
+        text: String(text),
+        completed: true
+      }));
+    }
+
+    function computeDaySummaryFromEdit(editObj) {
+      const tasks = (editObj.tasks || [])
+        .map((t, idx) => ({
+          id: t.id || `ct_${Date.now()}_${idx}`,
+          text: String(t.text || '').trim(),
+          completed: !!t.completed
+        }))
+        .filter(t => t.text.length > 0);
+
+      const completedTasks = tasks.filter(t => t.completed).map(t => t.text);
+      const totalTasks = tasks.length;
+      const quranDone = !!editObj.quranDone;
+      const adhkarMorningDone = !!editObj.adhkarMorningDone;
+      const adhkarEveningDone = !!editObj.adhkarEveningDone;
+      const worshipDone = (quranDone ? 1 : 0) + (adhkarMorningDone ? 1 : 0) + (adhkarEveningDone ? 1 : 0);
+      const totalUnits = totalTasks + 3;
+      const doneUnits = completedTasks.length + worshipDone;
+      const completionPct = totalUnits > 0 ? Math.round((doneUnits / totalUnits) * 100) : 0;
+
+      return {
+        tasks,
+        completedTasks,
+        totalTasks,
+        completionPct,
+        quranDone,
+        adhkarMorningDone,
+        adhkarEveningDone,
+        archived: true
+      };
+    }
+
     function buildUserDaySummary(uKey) {
       const u = appState.users[uKey] || createDefaultUserState();
-      const tasks = u.tasks || [];
+      const tasks = (u.tasks || []).map((t, idx) => ({
+        id: t.id || `t_${Date.now()}_${idx}`,
+        text: String(t.text || ''),
+        completed: !!t.completed
+      }));
       const completedTasks = tasks.filter(t => t.completed).map(t => t.text);
       const totalTasks = tasks.length;
       const worshipDone = (u.quranDone ? 1 : 0) + (u.adhkarMorningDone ? 1 : 0) + (u.adhkarEveningDone ? 1 : 0);
@@ -1135,6 +1189,7 @@ const MANUAL_FIREBASE_CONFIG = {
       const pct = totalUnits > 0 ? Math.round((doneUnits / totalUnits) * 100) : 0;
 
       return {
+        tasks,
         completedTasks,
         totalTasks,
         completionPct: pct,
@@ -1149,21 +1204,38 @@ const MANUAL_FIREBASE_CONFIG = {
       const storedKey = appState.currentDayKey;
       if (!storedKey || todayKey <= storedKey) return;
 
-      // Archive previous day for BOTH user1 and user2
+      // Archive previous day for BOTH user1 and user2 (merging with any manual "New Day" snapshot)
       const updatedCalendar = structuredClone(calendarDoc);
-      updatedCalendar[storedKey] = {
-        user1: buildUserDaySummary('user1'),
-        user2: buildUserDaySummary('user2')
-      };
+      if (!updatedCalendar[storedKey]) updatedCalendar[storedKey] = {};
 
       const updatedState = structuredClone(appState);
       ['user1', 'user2'].forEach(uKey => {
         const u = updatedState.users[uKey];
+        const liveSummary = buildUserDaySummary(uKey);
+        const existing = updatedCalendar[storedKey][uKey];
+
+        if (existing) {
+          if (liveSummary.totalTasks > 0 || liveSummary.quranDone || liveSummary.adhkarMorningDone || liveSummary.adhkarEveningDone) {
+            const mergedMap = new Map(normalizeDayTasks(existing).map(t => [t.id, t]));
+            liveSummary.tasks.forEach(t => mergedMap.set(t.id, t));
+            updatedCalendar[storedKey][uKey] = computeDaySummaryFromEdit({
+              tasks: Array.from(mergedMap.values()),
+              quranDone: existing.quranDone || liveSummary.quranDone,
+              adhkarMorningDone: existing.adhkarMorningDone || liveSummary.adhkarMorningDone,
+              adhkarEveningDone: existing.adhkarEveningDone || liveSummary.adhkarEveningDone
+            });
+          }
+        } else {
+          updatedCalendar[storedKey][uKey] = { ...liveSummary, archived: true };
+        }
+
         const summary = updatedCalendar[storedKey][uKey];
         const earnedDay = summary.completedTasks.length > 0 || summary.quranDone || summary.adhkarMorningDone || summary.adhkarEveningDone;
-        if (earnedDay) {
+        if (earnedDay && u.lastStreakDayKey !== storedKey) {
           u.streak = (u.streak || 0) + 1;
+          u.lastStreakDayKey = storedKey;
         }
+
         // Keep uncompleted tasks, clear completed tasks
         u.tasks = (u.tasks || []).filter(t => !t.completed);
         u.quranDone = false;
@@ -1282,6 +1354,9 @@ const MANUAL_FIREBASE_CONFIG = {
     }
 
     function switchSection(sectionName) {
+      if (sectionName !== 'calendar') {
+        calEditDraft = null;
+      }
       activeSection = sectionName;
       const sections = ['dashboard', 'calendar', 'quran', 'adhkar', 'settings'];
       sections.forEach(sec => {
@@ -1464,20 +1539,30 @@ const MANUAL_FIREBASE_CONFIG = {
     }
 
     function getDayData(dayKey) {
-      if (dayKey === getTodayKey()) {
+      const todayKey = getTodayKey();
+      const archived = calendarDoc[dayKey] || null;
+
+      if (dayKey === todayKey) {
+        const u1 = archived?.user1 ? { ...archived.user1, isArchived: true } : { ...buildUserDaySummary('user1'), isArchived: false };
+        const u2 = archived?.user2 ? { ...archived.user2, isArchived: true } : { ...buildUserDaySummary('user2'), isArchived: false };
         return {
-          user1: buildUserDaySummary('user1'),
-          user2: buildUserDaySummary('user2'),
+          user1: u1,
+          user2: u2,
           isToday: true
         };
       }
-      if (calendarDoc[dayKey]) {
-        return { ...calendarDoc[dayKey], isToday: false };
+
+      if (archived) {
+        return {
+          user1: archived.user1 ? { ...archived.user1, isArchived: true } : null,
+          user2: archived.user2 ? { ...archived.user2, isArchived: true } : null,
+          isToday: false
+        };
       }
       return null;
     }
 
-    function renderCalendar() {
+    function renderCalendar(forceDetail = false) {
       document.getElementById('cal-month-label').textContent = `${ARABIC_MONTHS[calViewMonth]} ${calViewYear}`;
       const gridEl = document.getElementById('calendar-grid');
       const firstDay = new Date(calViewYear, calViewMonth, 1).getDay();
@@ -1514,43 +1599,173 @@ const MANUAL_FIREBASE_CONFIG = {
       }
       gridEl.innerHTML = html;
 
+      // حماية حقول الكتابة أثناء التعديل من إعادة الرسم عند وصول تحديثات فورية من Firebase
+      const contentEl = document.getElementById('cal-detail-content');
+      const isEditingSelected = !!(calEditDraft && calEditDraft.dayKey === selectedDayKey);
+      if (isEditingSelected && !forceDetail && contentEl && contentEl.contains(document.activeElement)) {
+        return;
+      }
+
       // Render Selected Day Details
       const detailData = getDayData(selectedDayKey);
       const [y, m, day] = selectedDayKey.split('-').map(Number);
       const dateObj = new Date(y, m - 1, day);
-      document.getElementById('cal-detail-title').textContent = selectedDayKey === todayKey ? 'إنجاز اليوم (مباشر)' : formatArabicFullDate(dateObj);
+      const myArchivedToday = selectedDayKey === todayKey && !!calendarDoc[todayKey]?.[currentUserKey];
+      document.getElementById('cal-detail-title').textContent =
+        selectedDayKey === todayKey
+          ? (myArchivedToday ? 'إنجاز اليوم (محفوظ في الرزمانة)' : 'إنجاز اليوم (مباشر)')
+          : formatArabicFullDate(dateObj);
       document.getElementById('cal-detail-subtitle').textContent = selectedDayKey;
 
-      const contentEl = document.getElementById('cal-detail-content');
-      if (!detailData) {
+      if (!detailData && !isEditingSelected) {
         document.getElementById('cal-detail-badge').textContent = '0%';
-        contentEl.innerHTML = `<div class="text-center py-12 text-neutral-400 text-sm">لا توجد إنجازات مسجلة في هذا اليوم.</div>`;
+        contentEl.innerHTML = `
+          <div class="text-center py-10 space-y-3">
+            <p class="text-neutral-400 text-sm">لا توجد إنجازات مسجلة في هذا اليوم.</p>
+            <button type="button" data-cal-action="start-edit"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emeraldPrimary/10 dark:bg-emeraldLight/15 text-emeraldPrimary dark:text-emeraldLight hover:opacity-85 text-xs font-semibold transition">
+              <span>✏️</span>
+              <span>إضافة / تعديل مهامي لهذا اليوم</span>
+            </button>
+          </div>`;
         return;
       }
 
-      const combined = Math.round(((detailData.user1?.completionPct || 0) + (detailData.user2?.completionPct || 0)) / 2);
+      const combined = detailData
+        ? Math.round(((detailData.user1?.completionPct || 0) + (detailData.user2?.completionPct || 0)) / 2)
+        : 0;
       document.getElementById('cal-detail-badge').textContent = `${combined}%`;
 
-      const renderUserBox = (uKey, colorCls) => {
-        const u = detailData[uKey] || { completedTasks: [], totalTasks: 0, completionPct: 0, quranDone: false, adhkarMorningDone: false, adhkarEveningDone: false };
+      const renderUserEditBox = (uKey, colorCls) => {
         const name = appState.accounts[uKey]?.name || uKey;
-        const tasksHtml = u.completedTasks.length > 0
-          ? `<ul class="space-y-1.5 mt-2">${u.completedTasks.map(t => `<li class="text-xs flex items-center gap-1.5 text-charcoal dark:text-offWhite"><span class="text-emeraldPrimary dark:text-emeraldLight">✓</span><span>${escapeHtml(t)}</span></li>`).join('')}</ul>`
-          : `<p class="text-xs text-neutral-400 mt-2">لم تُنجز مهام دراسية</p>`;
+        const draft = calEditDraft;
+        const worshipBtn = (field, label) => {
+          const active = !!draft[field];
+          return `
+            <button type="button" data-cal-action="toggle-worship" data-field="${field}"
+              class="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition ${
+                active
+                  ? 'bg-emeraldPrimary/15 dark:bg-emeraldLight/20 border-emeraldPrimary/40 dark:border-emeraldLight/40 text-emeraldPrimary dark:text-emeraldLight'
+                  : 'bg-white dark:bg-surfaceDark border-warmBorder dark:border-borderDark text-neutral-500'
+              }">
+              ${label}: ${active ? '✓' : '✗'}
+            </button>`;
+        };
+
+        const tasksEditHtml = draft.tasks.length > 0
+          ? draft.tasks.map((t, idx) => `
+              <div class="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark">
+                <button type="button" data-cal-action="toggle-task" data-idx="${idx}" title="تبديل الإنجاز"
+                  class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 text-[11px] transition ${
+                    t.completed
+                      ? 'bg-emeraldPrimary dark:bg-emeraldLight border-emeraldPrimary dark:border-emeraldLight text-white dark:text-slateDark'
+                      : 'border-neutral-300 dark:border-neutral-600'
+                  }">${t.completed ? '✓' : ''}</button>
+                <input type="text" data-cal-task-input="${idx}" value="${escapeHtml(t.text)}"
+                  class="flex-1 min-w-0 bg-transparent text-xs focus:outline-none ${t.completed ? 'line-through text-neutral-400' : 'text-charcoal dark:text-offWhite'}" />
+                <button type="button" data-cal-action="delete-task" data-idx="${idx}" title="حذف المهمة"
+                  class="p-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs shrink-0">🗑️</button>
+              </div>`).join('')
+          : `<p class="text-xs text-neutral-400 text-center py-3">لا توجد مهام بعد — أضف مهمة من الحقل بالأسفل</p>`;
+
+        return `
+          <div class="p-4 rounded-2xl bg-alabaster dark:bg-slateDark border-2 border-emeraldPrimary/50 dark:border-emeraldLight/50 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-bold ${colorCls}">${escapeHtml(name)}</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-emeraldPrimary/10 dark:bg-emeraldLight/15 text-emeraldPrimary dark:text-emeraldLight">وضع التعديل ✏️</span>
+            </div>
+
+            <div>
+              <p class="text-[11px] text-neutral-500 mb-1.5">العبادات (اضغط للتبديل):</p>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${worshipBtn('quranDone', '📖 القرآن')}
+                ${worshipBtn('adhkarMorningDone', '☀️ الصباح')}
+                ${worshipBtn('adhkarEveningDone', '🌙 المساء')}
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <p class="text-[11px] font-semibold text-neutral-500">المهام الدراسية:</p>
+              <div class="space-y-1.5 max-h-52 overflow-y-auto pl-0.5">${tasksEditHtml}</div>
+            </div>
+
+            <div class="flex items-center gap-1.5 pt-1">
+              <input id="cal-new-task-input" type="text" value="${escapeHtml(draft.newTaskText || '')}" placeholder="أضف مهمة جديدة لهذا اليوم..."
+                class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark text-xs focus:outline-none focus:ring-2 focus:ring-emeraldPrimary/40" />
+              <button type="button" data-cal-action="add-task"
+                class="px-3 py-2 rounded-xl bg-emeraldPrimary/15 dark:bg-emeraldLight/20 text-emeraldPrimary dark:text-emeraldLight text-xs font-semibold hover:opacity-85 transition shrink-0">
+                + إضافة
+              </button>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-warmBorder dark:border-borderDark">
+              <button type="button" data-cal-action="cancel-edit"
+                class="px-3.5 py-1.5 rounded-xl border border-warmBorder dark:border-borderDark text-xs font-medium hover:bg-white dark:hover:bg-surfaceDark transition">
+                إلغاء
+              </button>
+              <button type="button" data-cal-action="save-edit"
+                class="px-4 py-1.5 rounded-xl bg-emeraldPrimary hover:bg-[#175747] dark:bg-emeraldLight dark:hover:bg-[#30947b] text-white dark:text-slateDark text-xs font-semibold transition">
+                ✓ حفظ التعديلات
+              </button>
+            </div>
+          </div>`;
+      };
+
+      const renderUserBox = (uKey, colorCls) => {
+        if (isEditingSelected && uKey === currentUserKey) {
+          return renderUserEditBox(uKey, colorCls);
+        }
+
+        const u = detailData?.[uKey] || { tasks: [], completedTasks: [], totalTasks: 0, completionPct: 0, quranDone: false, adhkarMorningDone: false, adhkarEveningDone: false, isArchived: false };
+        const name = appState.accounts[uKey]?.name || uKey;
+        const isMe = uKey === currentUserKey;
+        const allTasks = normalizeDayTasks(u);
+        const canRestore = isMe && allTasks.length > 0 && (selectedDayKey !== todayKey || u.isArchived);
+
+        let tasksHtml = '';
+        if (allTasks.length > 0) {
+          tasksHtml = `<ul class="space-y-1.5 mt-2">${allTasks.map(t => `
+            <li class="text-xs flex items-start gap-1.5 ${t.completed ? 'text-charcoal dark:text-offWhite' : 'text-neutral-400 dark:text-neutral-500'}">
+              <span class="shrink-0 mt-0.5 ${t.completed ? 'text-emeraldPrimary dark:text-emeraldLight font-bold' : 'opacity-60'}">${t.completed ? '✓' : '○'}</span>
+              <span class="break-words">${escapeHtml(t.text)}</span>
+            </li>`).join('')}</ul>`;
+        } else {
+          tasksHtml = `<p class="text-xs text-neutral-400 mt-2">لم تُسجّل مهام دراسية</p>`;
+        }
+
+        const actionsHtml = isMe ? `
+          <div class="flex items-center gap-1.5 flex-wrap mt-3 pt-3 border-t border-warmBorder/80 dark:border-borderDark/80">
+            <button type="button" data-cal-action="start-edit"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark hover:border-emeraldPrimary dark:hover:border-emeraldLight text-xs font-semibold transition">
+              <span>✏️</span>
+              <span>تعديل المهام</span>
+            </button>
+            ${canRestore ? `
+              <button type="button" data-cal-action="restore-day"
+                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emeraldPrimary/10 dark:bg-emeraldLight/15 text-emeraldPrimary dark:text-emeraldLight hover:opacity-85 text-xs font-semibold transition"
+                title="إرجاع مهام هذا اليوم إلى لوحة الدراسة الرئيسية لإكمال العمل عليها">
+                <span>↩️</span>
+                <span>إرجاع للوحة الدراسة</span>
+              </button>` : ''}
+          </div>` : '';
 
         return `
           <div class="p-4 rounded-2xl bg-alabaster dark:bg-slateDark border border-warmBorder dark:border-borderDark">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-sm font-bold ${colorCls}">${escapeHtml(name)}</span>
-              <span class="text-xs font-bold">${u.completionPct}%</span>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold ${colorCls}">${escapeHtml(name)}</span>
+                ${u.isArchived && selectedDayKey === todayKey ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-antiqueGold/15 text-antiqueGold dark:text-goldLight font-medium">محفوظ</span>` : ''}
+              </div>
+              <span class="text-xs font-bold">${u.completionPct || 0}%</span>
             </div>
             <div class="flex items-center gap-2 flex-wrap text-[11px] mb-2">
               <span class="px-2 py-0.5 rounded-lg bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark">📖 القرآن: ${u.quranDone ? '✓' : '✗'}</span>
               <span class="px-2 py-0.5 rounded-lg bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark">☀️ الصباح: ${u.adhkarMorningDone ? '✓' : '✗'}</span>
               <span class="px-2 py-0.5 rounded-lg bg-white dark:bg-surfaceDark border border-warmBorder dark:border-borderDark">🌙 المساء: ${u.adhkarEveningDone ? '✓' : '✗'}</span>
             </div>
-            <p class="text-[11px] font-semibold text-neutral-500">المهام المنجزة (${u.completedTasks.length}/${u.totalTasks}):</p>
+            <p class="text-[11px] font-semibold text-neutral-500">المهام (${(u.completedTasks || []).length}/${u.totalTasks || allTasks.length} منجزة):</p>
             ${tasksHtml}
+            ${actionsHtml}
           </div>`;
       };
 
@@ -1712,6 +1927,7 @@ const MANUAL_FIREBASE_CONFIG = {
     document.getElementById('logout-btn').addEventListener('click', () => {
       localStorage.removeItem('dirasa_remembered_user');
       currentUserKey = null;
+      calEditDraft = null;
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('login-screen').classList.remove('hidden');
       document.getElementById('login-password').value = '';
@@ -1848,46 +2064,207 @@ const MANUAL_FIREBASE_CONFIG = {
       const todayKey = getTodayKey();
       const mySummary = buildUserDaySummary(currentUserKey);
 
-      // Snapshot current user's day into calendar archive
+      // Snapshot ONLY current user's day into calendar archive (without touching partner's live day)
       const updatedCal = structuredClone(calendarDoc);
-      if (!updatedCal[todayKey]) {
-        updatedCal[todayKey] = {
-          user1: buildUserDaySummary('user1'),
-          user2: buildUserDaySummary('user2')
-        };
-      }
-      updatedCal[todayKey][currentUserKey] = mySummary;
+      if (!updatedCal[todayKey]) updatedCal[todayKey] = {};
 
-      // Update streak & clear ONLY current user's tasks
+      const existing = updatedCal[todayKey][currentUserKey];
+      const hasNewData = mySummary.totalTasks > 0 || mySummary.quranDone || mySummary.adhkarMorningDone || mySummary.adhkarEveningDone;
+
+      if (existing && hasNewData) {
+        // دمج المهام الجديدة مع المحفوظة سابقاً في نفس اليوم بدون فقدان شيء
+        const mergedMap = new Map(normalizeDayTasks(existing).map(t => [t.id, t]));
+        mySummary.tasks.forEach(t => mergedMap.set(t.id, t));
+        updatedCal[todayKey][currentUserKey] = computeDaySummaryFromEdit({
+          tasks: Array.from(mergedMap.values()),
+          quranDone: existing.quranDone || mySummary.quranDone,
+          adhkarMorningDone: existing.adhkarMorningDone || mySummary.adhkarMorningDone,
+          adhkarEveningDone: existing.adhkarEveningDone || mySummary.adhkarEveningDone
+        });
+      } else if (!existing || hasNewData) {
+        updatedCal[todayKey][currentUserKey] = { ...mySummary, archived: true };
+      }
+
+      // Update streak (once per day) & clear ONLY current user's tasks
       const updatedState = structuredClone(appState);
       const me = updatedState.users[currentUserKey];
       const earned = mySummary.completedTasks.length > 0 || mySummary.quranDone || mySummary.adhkarMorningDone || mySummary.adhkarEveningDone;
-      if (earned) me.streak = (me.streak || 0) + 1;
+      if (earned && me.lastStreakDayKey !== todayKey) {
+        me.streak = (me.streak || 0) + 1;
+        me.lastStreakDayKey = todayKey;
+      }
       me.tasks = [];
 
       persistDoc('calendar', updatedCal);
       persistDoc('state', updatedState);
       newDayModal.classList.add('hidden');
       playChime('soft');
-      showToast('task', '🌅', 'تم حفظ إنجازك في الرزمانة وبدء يوم جديد بنشاط!');
+      showToast('task', '🌅', 'تم حفظ مهامك في الرزمانة! يمكنك الرجوع لتعديلها في أي وقت.');
     });
 
     // Calendar Navigation & Day Click
     document.getElementById('cal-prev-month').addEventListener('click', () => {
       calViewMonth--;
       if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
-      renderCalendar();
+      calEditDraft = null;
+      renderCalendar(true);
     });
     document.getElementById('cal-next-month').addEventListener('click', () => {
       calViewMonth++;
       if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
-      renderCalendar();
+      calEditDraft = null;
+      renderCalendar(true);
     });
     document.getElementById('calendar-grid').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-cal-day]');
       if (!btn) return;
       selectedDayKey = btn.dataset.calDay;
-      renderCalendar();
+      calEditDraft = null;
+      renderCalendar(true);
+    });
+
+    // Calendar Detail Panel Actions (Edit, Save, Add/Toggle/Delete Task, Restore to Dashboard)
+    function addTaskToCalDraft() {
+      if (!calEditDraft) return;
+      const text = (calEditDraft.newTaskText || '').trim();
+      if (!text) return;
+      calEditDraft.tasks.unshift({
+        id: 't_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        text,
+        completed: false
+      });
+      calEditDraft.newTaskText = '';
+      renderCalendar(true);
+      const inp = document.getElementById('cal-new-task-input');
+      if (inp) inp.focus();
+    }
+
+    const calDetailEl = document.getElementById('cal-detail-content');
+
+    calDetailEl.addEventListener('input', (e) => {
+      if (!calEditDraft) return;
+      if (e.target.id === 'cal-new-task-input') {
+        calEditDraft.newTaskText = e.target.value;
+      } else if (e.target.dataset.calTaskInput !== undefined) {
+        const idx = Number(e.target.dataset.calTaskInput);
+        if (calEditDraft.tasks[idx]) {
+          calEditDraft.tasks[idx].text = e.target.value;
+        }
+      }
+    });
+
+    calDetailEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.id === 'cal-new-task-input') {
+        e.preventDefault();
+        addTaskToCalDraft();
+      }
+    });
+
+    calDetailEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-cal-action]');
+      if (!btn || !currentUserKey) return;
+      const action = btn.dataset.calAction;
+
+      if (action === 'start-edit') {
+        const dayData = getDayData(selectedDayKey);
+        const myDay = dayData?.[currentUserKey] || null;
+        calEditDraft = {
+          dayKey: selectedDayKey,
+          tasks: normalizeDayTasks(myDay),
+          quranDone: !!myDay?.quranDone,
+          adhkarMorningDone: !!myDay?.adhkarMorningDone,
+          adhkarEveningDone: !!myDay?.adhkarEveningDone,
+          newTaskText: ''
+        };
+        renderCalendar(true);
+      } else if (action === 'cancel-edit') {
+        calEditDraft = null;
+        renderCalendar(true);
+      } else if (action === 'toggle-worship') {
+        if (!calEditDraft) return;
+        const field = btn.dataset.field;
+        calEditDraft[field] = !calEditDraft[field];
+        renderCalendar(true);
+      } else if (action === 'toggle-task') {
+        if (!calEditDraft) return;
+        const idx = Number(btn.dataset.idx);
+        if (calEditDraft.tasks[idx]) {
+          calEditDraft.tasks[idx].completed = !calEditDraft.tasks[idx].completed;
+          renderCalendar(true);
+        }
+      } else if (action === 'delete-task') {
+        if (!calEditDraft) return;
+        const idx = Number(btn.dataset.idx);
+        calEditDraft.tasks.splice(idx, 1);
+        renderCalendar(true);
+      } else if (action === 'add-task') {
+        addTaskToCalDraft();
+      } else if (action === 'save-edit') {
+        if (!calEditDraft) return;
+        // لو المستخدم كتب مهمة في حقل الإضافة وضغط حفظ مباشرة، نضيفها تلقائياً
+        const pendingText = (calEditDraft.newTaskText || '').trim();
+        if (pendingText) {
+          calEditDraft.tasks.unshift({
+            id: 't_' + Date.now(),
+            text: pendingText,
+            completed: false
+          });
+        }
+
+        const targetDayKey = calEditDraft.dayKey;
+        const summary = computeDaySummaryFromEdit(calEditDraft);
+        const isLiveToday = targetDayKey === getTodayKey() && !calendarDoc[targetDayKey]?.[currentUserKey];
+
+        calEditDraft = null;
+
+        if (isLiveToday) {
+          const updatedState = structuredClone(appState);
+          const me = updatedState.users[currentUserKey];
+          me.tasks = summary.tasks;
+          me.quranDone = summary.quranDone;
+          me.adhkarMorningDone = summary.adhkarMorningDone;
+          me.adhkarEveningDone = summary.adhkarEveningDone;
+          persistDoc('state', updatedState);
+        } else {
+          const updatedCal = structuredClone(calendarDoc);
+          if (!updatedCal[targetDayKey]) updatedCal[targetDayKey] = {};
+          updatedCal[targetDayKey][currentUserKey] = summary;
+          persistDoc('calendar', updatedCal);
+        }
+
+        playChime('soft');
+        showToast('info', '✅', 'تم حفظ تعديلات مهامك في الرزمانة بنجاح');
+      } else if (action === 'restore-day') {
+        const dayData = getDayData(selectedDayKey);
+        const myDay = dayData?.[currentUserKey];
+        const restoredTasks = normalizeDayTasks(myDay);
+        if (restoredTasks.length === 0) return;
+
+        const updatedState = structuredClone(appState);
+        const me = updatedState.users[currentUserKey];
+        const existingIds = new Set((me.tasks || []).map(t => t.id));
+        const toAdd = restoredTasks.filter(t => !existingIds.has(t.id));
+        me.tasks = [...toAdd, ...(me.tasks || [])];
+
+        // إذا كان اليوم المسترجع هو اليوم الحالي المحفوظ، نعيده للوضع المباشر ليتزامن مع التعديلات
+        if (selectedDayKey === getTodayKey() && calendarDoc[selectedDayKey]?.[currentUserKey]) {
+          me.quranDone = me.quranDone || !!myDay.quranDone;
+          me.adhkarMorningDone = me.adhkarMorningDone || !!myDay.adhkarMorningDone;
+          me.adhkarEveningDone = me.adhkarEveningDone || !!myDay.adhkarEveningDone;
+
+          const updatedCal = structuredClone(calendarDoc);
+          delete updatedCal[selectedDayKey][currentUserKey];
+          if (Object.keys(updatedCal[selectedDayKey]).length === 0) {
+            delete updatedCal[selectedDayKey];
+          }
+          persistDoc('calendar', updatedCal);
+        }
+
+        persistDoc('state', updatedState);
+        switchSection('dashboard');
+        playChime('soft');
+        showToast('info', '↩️', 'تم إرجاع مهامك إلى لوحة الدراسة لإكمال العمل عليها');
+      }
     });
 
     // Quran Upload (ADMIN-ONLY) + Compression
